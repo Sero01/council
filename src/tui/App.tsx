@@ -23,9 +23,10 @@ export interface AppProps {
   claudeModel?: string;
   codexModel?: string;
   codexEffort?: 'minimal' | 'low' | 'medium' | 'high' | 'xhigh';
+  maxHops?: number;
 }
 
-export function App({ workspace, claudeModel, codexModel, codexEffort }: AppProps) {
+export function App({ workspace, claudeModel, codexModel, codexEffort, maxHops }: AppProps) {
   const { exit } = useApp();
   const [log, setLog] = useState<LoggedItem[]>([]);
   const [logKey, setLogKey] = useState(0);
@@ -60,7 +61,7 @@ export function App({ workspace, claudeModel, codexModel, codexEffort }: AppProp
       new ClaudeAgent({ cwd: workspace, onEvent, model: claudeModel }),
       new CodexAgent({ cwd: workspace, onEvent, model: codexModel, effort: codexEffort }),
     ];
-    orch = new Orchestrator(agents, ui, new Transcript(workspace));
+    orch = new Orchestrator(agents, ui, new Transcript(workspace), maxHops);
     push({
       kind: 'notice',
       text: `council in ${workspace} — chatting with claude & codex. @mention to target one, /help for commands`,
@@ -121,10 +122,28 @@ export function App({ workspace, claudeModel, codexModel, codexEffort }: AppProp
         }
         break;
       }
+      case 'hop':
+      case 'hops': {
+        if (args.length === 0) {
+          push({ kind: 'notice', text: `agent-to-agent hop cap: ${orchestrator.maxHops}` });
+          break;
+        }
+        const n = Number(args[0]);
+        if (Number.isInteger(n) && n >= 0) {
+          orchestrator.maxHops = n;
+          push({
+            kind: 'notice',
+            text: `hop cap → ${n}${n === 0 ? ' (agents will not respond to each other)' : ''}`,
+          });
+        } else {
+          push({ kind: 'notice', text: 'usage: /hop [n] — n ≥ 0' });
+        }
+        break;
+      }
       case 'help':
         push({
           kind: 'notice',
-          text: 'commands: /quit /clear /mute claude|codex /unmute claude|codex /model [claude|codex <name>] — @claude or @codex targets one agent',
+          text: 'commands: /quit /clear /mute claude|codex /unmute claude|codex /model [claude|codex <name>] /hop [n] — @claude or @codex targets one agent',
         });
         break;
       default:

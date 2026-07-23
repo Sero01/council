@@ -100,6 +100,18 @@ describe('Orchestrator', () => {
     expect(codex.deliveries.at(-1)).toEqual({ text: '[claude]: fresh point', expectReply: true });
   });
 
+  it('raising maxHops mid-round allows further agent exchanges', () => {
+    const { orch, codex } = setup(1);
+    orch.postUserMessage('go');
+    orch.handleAgentEvent({ type: 'reply', agent: 'claude', text: 'one' }); // hop 1
+    orch.handleAgentEvent({ type: 'reply', agent: 'claude', text: 'two' }); // capped
+    expect(codex.deliveries.map((d) => d.expectReply)).toEqual([true, true, false]);
+
+    orch.maxHops = 5;
+    orch.handleAgentEvent({ type: 'reply', agent: 'claude', text: 'three' });
+    expect(codex.deliveries.at(-1)?.expectReply).toBe(true);
+  });
+
   it('routes model switches to the named agent', () => {
     const { orch, claude, codex } = setup();
     expect(orch.setModel('claude', 'opus')).toBe(true);

@@ -17,8 +17,15 @@ const { values, positionals } = parseArgs({
     'claude-model': { type: 'string' },
     'codex-model': { type: 'string' },
     'codex-effort': { type: 'string' },
+    'max-hops': { type: 'string' },
   },
 });
+
+const maxHops = values['max-hops'] === undefined ? undefined : Number(values['max-hops']);
+if (maxHops !== undefined && (!Number.isInteger(maxHops) || maxHops < 0)) {
+  console.error('--max-hops must be a non-negative integer');
+  process.exit(1);
+}
 
 const effort = values['codex-effort'];
 if (effort !== undefined && !EFFORTS.includes(effort as Effort)) {
@@ -33,5 +40,6 @@ render(
     claudeModel={values['claude-model']}
     codexModel={values['codex-model']}
     codexEffort={effort as Effort | undefined}
+    maxHops={maxHops}
   />,
 );

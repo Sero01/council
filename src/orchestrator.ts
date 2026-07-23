@@ -32,7 +32,7 @@ export class Orchestrator {
   private readonly agents: CouncilAgent[];
   private readonly ui: UiSink;
   private readonly transcript: TranscriptSink | null;
-  private readonly maxHops: number;
+  maxHops: number;
   private hops = 0;
   private capNoticeShown = false;
   readonly muted = new Set<AgentName>();

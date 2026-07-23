@@ -20,6 +20,7 @@ council ~/some/project --claude-model opus --codex-model gpt-5.1-codex --codex-e
 - `--claude-model` — alias (`sonnet`, `opus`, `haiku`) or full model ID
 - `--codex-model` — any model your `codex` login offers
 - `--codex-effort` — `minimal`|`low`|`medium`|`high`|`xhigh`
+- `--max-hops` — how many agent-to-agent exchanges are allowed before the floor returns to you (default 4; `0` disables cross-talk)
 
 Or link it globally:
 
@@ -39,6 +40,8 @@ council ~/some/project
 
 | Command | Effect |
 | --- | --- |
+| `/hop` | Show the agent-to-agent hop cap |
+| `/hop <n>` | Set the hop cap (`0` = agents never respond to each other) |
 | `/model` | Show current models |
 | `/model claude\|codex <name>` | Switch an agent's model mid-session (history survives; applies from its next turn) |
 | `/mute claude\|codex` | Agent still sees messages, never responds |
