@@ -99,6 +99,13 @@ export class Orchestrator {
     }
   }
 
+  setModel(name: AgentName, model: string): boolean {
+    const agent = this.agents.find((a) => a.name === name);
+    if (!agent) return false;
+    agent.setModel(model);
+    return true;
+  }
+
   async stop(): Promise<void> {
     await Promise.all(this.agents.map((a) => a.stop()));
   }

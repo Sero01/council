@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+import { parseArgs } from 'node:util';
 import { render } from 'ink';
 import { App } from './tui/App.js';
 
@@ -7,5 +8,30 @@ if (!process.stdin.isTTY) {
   process.exit(1);
 }
 
-const workspace = resolve(process.argv[2] ?? process.cwd());
-render(<App workspace={workspace} />);
+const EFFORTS = ['minimal', 'low', 'medium', 'high', 'xhigh'] as const;
+type Effort = (typeof EFFORTS)[number];
+
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: {
+    'claude-model': { type: 'string' },
+    'codex-model': { type: 'string' },
+    'codex-effort': { type: 'string' },
+  },
+});
+
+const effort = values['codex-effort'];
+if (effort !== undefined && !EFFORTS.includes(effort as Effort)) {
+  console.error(`--codex-effort must be one of: ${EFFORTS.join(', ')}`);
+  process.exit(1);
+}
+
+const workspace = resolve(positionals[0] ?? process.cwd());
+render(
+  <App
+    workspace={workspace}
+    claudeModel={values['claude-model']}
+    codexModel={values['codex-model']}
+    codexEffort={effort as Effort | undefined}
+  />,
+);

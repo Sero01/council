@@ -11,6 +11,16 @@ npm install
 npm start [workspace-dir]     # defaults to the current directory
 ```
 
+Model selection (each agent otherwise uses your CLI's default):
+
+```sh
+council ~/some/project --claude-model opus --codex-model gpt-5.1-codex --codex-effort high
+```
+
+- `--claude-model` — alias (`sonnet`, `opus`, `haiku`) or full model ID
+- `--codex-model` — any model your `codex` login offers
+- `--codex-effort` — `minimal`|`low`|`medium`|`high`|`xhigh`
+
 Or link it globally:
 
 ```sh
@@ -29,6 +39,8 @@ council ~/some/project
 
 | Command | Effect |
 | --- | --- |
+| `/model` | Show current models |
+| `/model claude\|codex <name>` | Switch an agent's model mid-session (history survives; applies from its next turn) |
 | `/mute claude\|codex` | Agent still sees messages, never responds |
 | `/unmute claude\|codex` | Undo mute |
 | `/clear` | Clear the screen |

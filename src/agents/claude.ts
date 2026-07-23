@@ -30,18 +30,25 @@ export class ClaudeAgent implements CouncilAgent {
   private stopped = false;
   private readonly session: Query;
 
-  constructor(opts: { cwd: string; onEvent: AgentEventHandler }) {
+  constructor(opts: { cwd: string; onEvent: AgentEventHandler; model?: string }) {
     this.onEvent = opts.onEvent;
     this.session = query({
       prompt: this.inputStream(),
       options: {
         cwd: opts.cwd,
+        model: opts.model,
         permissionMode: 'bypassPermissions',
         allowDangerouslySkipPermissions: true,
         systemPrompt: { type: 'preset', preset: 'claude_code', append: councilRules('claude') },
       },
     });
     void this.readLoop();
+  }
+
+  setModel(model: string): void {
+    this.session.setModel(model).catch((err: unknown) => {
+      this.onEvent({ type: 'error', agent: 'claude', message: `model switch failed: ${err}` });
+    });
   }
 
   deliver(text: string, expectReply: boolean): void {

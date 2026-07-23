@@ -4,9 +4,13 @@ import { isPass, Orchestrator, parseMentions, type UiSink } from './orchestrator
 
 class FakeAgent implements CouncilAgent {
   readonly deliveries: Array<{ text: string; expectReply: boolean }> = [];
+  model: string | undefined;
   constructor(readonly name: AgentName) {}
   deliver(text: string, expectReply: boolean): void {
     this.deliveries.push({ text, expectReply });
+  }
+  setModel(model: string): void {
+    this.model = model;
   }
   async stop(): Promise<void> {}
 }
@@ -94,6 +98,13 @@ describe('Orchestrator', () => {
     orch.postUserMessage('next topic'); // cap resets
     orch.handleAgentEvent({ type: 'reply', agent: 'claude', text: 'fresh point' });
     expect(codex.deliveries.at(-1)).toEqual({ text: '[claude]: fresh point', expectReply: true });
+  });
+
+  it('routes model switches to the named agent', () => {
+    const { orch, claude, codex } = setup();
+    expect(orch.setModel('claude', 'opus')).toBe(true);
+    expect(claude.model).toBe('opus');
+    expect(codex.model).toBeUndefined();
   });
 
   it('muted agents never get expectReply deliveries', () => {

@@ -20,5 +20,7 @@ export interface CouncilAgent {
    * but is not prompted to respond.
    */
   deliver(text: string, expectReply: boolean): void;
+  /** Switch the underlying model. Takes effect from the agent's next turn. */
+  setModel(model: string): void;
   stop(): Promise<void>;
 }

@@ -1,24 +1,43 @@
-import { Codex, type Thread } from '@openai/codex-sdk';
+import { Codex, type Thread, type ThreadOptions } from '@openai/codex-sdk';
 import { councilRules } from '../prompts.js';
 import type { AgentEventHandler, CouncilAgent } from './types.js';
 
 export class CodexAgent implements CouncilAgent {
   readonly name = 'codex' as const;
   private readonly onEvent: AgentEventHandler;
-  private readonly thread: Thread;
+  private readonly codex = new Codex();
+  private thread: Thread;
+  private threadOptions: ThreadOptions;
   private readonly contextBuffer: string[] = [];
   private readonly queue: string[] = [];
   private pumping = false;
   private rulesSent = false;
   private stopped = false;
 
-  constructor(opts: { cwd: string; onEvent: AgentEventHandler }) {
+  constructor(opts: {
+    cwd: string;
+    onEvent: AgentEventHandler;
+    model?: string;
+    effort?: ThreadOptions['modelReasoningEffort'];
+  }) {
     this.onEvent = opts.onEvent;
-    this.thread = new Codex().startThread({
+    this.threadOptions = {
       workingDirectory: opts.cwd,
       sandboxMode: 'danger-full-access',
       skipGitRepoCheck: true,
-    });
+      model: opts.model,
+      modelReasoningEffort: opts.effort,
+    };
+    this.thread = this.codex.startThread(this.threadOptions);
+  }
+
+  setModel(model: string): void {
+    this.threadOptions = { ...this.threadOptions, model };
+    // Resuming the existing thread id keeps the conversation history; a fresh
+    // thread is only started when no turn has run yet.
+    this.thread = this.thread.id
+      ? this.codex.resumeThread(this.thread.id, this.threadOptions)
+      : this.codex.startThread(this.threadOptions);
   }
 
   deliver(text: string, expectReply: boolean): void {

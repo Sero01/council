@@ -34,8 +34,8 @@ const ui: UiSink = {
 let orch: Orchestrator;
 const onEvent = (e: Parameters<Orchestrator['handleAgentEvent']>[0]) => orch.handleAgentEvent(e);
 const agents = [
-  new ClaudeAgent({ cwd: workspace, onEvent }),
-  new CodexAgent({ cwd: workspace, onEvent }),
+  new ClaudeAgent({ cwd: workspace, onEvent, model: process.env.COUNCIL_CLAUDE_MODEL }),
+  new CodexAgent({ cwd: workspace, onEvent, model: process.env.COUNCIL_CODEX_MODEL }),
 ];
 orch = new Orchestrator(agents, ui, null, 0); // maxHops 0: no cross-talk in smoke test
 

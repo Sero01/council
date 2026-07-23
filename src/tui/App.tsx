@@ -18,7 +18,14 @@ const STATE_COLORS: Record<AgentState, string> = {
   working: 'greenBright',
 };
 
-export function App({ workspace }: { workspace: string }) {
+export interface AppProps {
+  workspace: string;
+  claudeModel?: string;
+  codexModel?: string;
+  codexEffort?: 'minimal' | 'low' | 'medium' | 'high' | 'xhigh';
+}
+
+export function App({ workspace, claudeModel, codexModel, codexEffort }: AppProps) {
   const { exit } = useApp();
   const [log, setLog] = useState<LoggedItem[]>([]);
   const [logKey, setLogKey] = useState(0);
@@ -28,6 +35,10 @@ export function App({ workspace }: { workspace: string }) {
   });
   const [input, setInput] = useState('');
   const [mutedNames, setMutedNames] = useState<AgentName[]>([]);
+  const [models, setModels] = useState<Record<AgentName, string | undefined>>({
+    claude: claudeModel,
+    codex: codexModel,
+  });
   const nextId = useRef(0);
 
   const push = (item: LogItem) => {
@@ -46,8 +57,8 @@ export function App({ workspace }: { workspace: string }) {
     const onEvent = (event: Parameters<Orchestrator['handleAgentEvent']>[0]) =>
       orch.handleAgentEvent(event);
     const agents = [
-      new ClaudeAgent({ cwd: workspace, onEvent }),
-      new CodexAgent({ cwd: workspace, onEvent }),
+      new ClaudeAgent({ cwd: workspace, onEvent, model: claudeModel }),
+      new CodexAgent({ cwd: workspace, onEvent, model: codexModel, effort: codexEffort }),
     ];
     orch = new Orchestrator(agents, ui, new Transcript(workspace));
     push({
@@ -64,8 +75,8 @@ export function App({ workspace }: { workspace: string }) {
   }, [workspace]);
 
   const handleCommand = (line: string) => {
-    const [cmd, arg] = line.slice(1).split(/\s+/, 2);
-    const agentArg = arg?.toLowerCase() as AgentName | undefined;
+    const [cmd, ...args] = line.slice(1).split(/\s+/);
+    const agentArg = args[0]?.toLowerCase() as AgentName | undefined;
     switch (cmd) {
       case 'quit':
       case 'exit':
@@ -94,10 +105,26 @@ export function App({ workspace }: { workspace: string }) {
           push({ kind: 'notice', text: 'usage: /unmute claude|codex' });
         }
         break;
+      case 'model': {
+        const model = args[1];
+        if ((agentArg === 'claude' || agentArg === 'codex') && model) {
+          orchestrator.setModel(agentArg, model);
+          setModels((prev) => ({ ...prev, [agentArg]: model }));
+          push({ kind: 'notice', text: `${agentArg} model → ${model} (from its next turn)` });
+        } else if (args.length === 0) {
+          push({
+            kind: 'notice',
+            text: `models — claude: ${models.claude ?? 'default'}, codex: ${models.codex ?? 'default'}`,
+          });
+        } else {
+          push({ kind: 'notice', text: 'usage: /model [claude|codex <model>]' });
+        }
+        break;
+      }
       case 'help':
         push({
           kind: 'notice',
-          text: 'commands: /quit /clear /mute claude|codex /unmute claude|codex — @claude or @codex targets one agent',
+          text: 'commands: /quit /clear /mute claude|codex /unmute claude|codex /model [claude|codex <name>] — @claude or @codex targets one agent',
         });
         break;
       default:
@@ -131,6 +158,7 @@ export function App({ workspace }: { workspace: string }) {
               {' '}
               {mutedNames.includes(name) ? 'muted' : statuses[name]}
             </Text>
+            {models[name] && <Text dimColor> ({models[name]})</Text>}
           </Box>
         ))}
       </Box>
