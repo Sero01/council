@@ -1,0 +1,49 @@
+# council
+
+A three-way collaborative coding chat in your terminal: **you + Claude Code + Codex** working on the same codebase, group-chat style.
+
+Both agents run through your locally installed, already-logged-in CLIs — `claude` (Claude Pro/Max) and `codex` (ChatGPT) — no API keys needed.
+
+## Usage
+
+```sh
+npm install
+npm start [workspace-dir]     # defaults to the current directory
+```
+
+Or link it globally:
+
+```sh
+npm link
+council ~/some/project
+```
+
+## How the chat works
+
+- Your messages go to both agents. Either may answer, or stay silent (they reply `PASS` internally when they have nothing to add).
+- Agents see each other's replies and can respond to one another — capped at a few exchanges before the floor returns to you.
+- `@claude` or `@codex` targets one agent; the other still sees the message as context.
+- Both agents can edit files and run commands in the workspace (**fully auto-approved** — prefer git-tracked directories).
+
+## Commands
+
+| Command | Effect |
+| --- | --- |
+| `/mute claude\|codex` | Agent still sees messages, never responds |
+| `/unmute claude\|codex` | Undo mute |
+| `/clear` | Clear the screen |
+| `/quit` | Exit |
+
+Chat history is appended to `<workspace>/.council/transcript.jsonl`.
+
+## Development
+
+```sh
+npm test              # orchestrator unit tests (vitest)
+npm run typecheck
+npx tsx scripts/smoke.ts <dir> "message"   # live one-round test against real CLIs
+```
+
+## Safety note
+
+Claude runs with `bypassPermissions` and Codex with `danger-full-access`: both agents execute commands and edit files without asking. Only point council at workspaces you're comfortable letting agents loose in, ideally under version control.
