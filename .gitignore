@@ -1,2 +1,4 @@
 node_modules/
 .council/
+__pycache__/
+*.pyc
