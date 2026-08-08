@@ -51,7 +51,7 @@ In Android Chrome, open the site, use **Add to Home screen** or **Install app**,
 
 ## 3. Build and add the Android widget
 
-The native module targets Android 16 / API 36 and requires JDK 17, Android SDK 36, and Gradle 8.13. Open `love-board/android/` in Android Studio, let it sync, then build and install the app on the Android phone.
+The native module targets Android 16 / API 36 and requires JDK 17 and Android SDK 36. Open `love-board/android/` in Android Studio and let it sync; the checked-in Gradle 8.13 wrapper pins Java 17 for its daemon and provides the build tool automatically.
 
 Long-press the home screen, choose **Widgets**, find **Love Board**, and place it. Its configuration screen asks for:
 
@@ -60,7 +60,7 @@ Long-press the home screen, choose **Widgets**, find **Love Board**, and place i
 
 The widget downloads the latest authenticated PNG immediately and then schedules best-effort refreshes every 15 minutes. It retains the last successful image while offline. Tapping it opens the live board. Android controls the exact background schedule, so the widget is intentionally a recent snapshot rather than a live canvas.
 
-This environment did not contain Java or an Android SDK, so the Android module could not be compiled here. Run the unit tests from Android Studio or, after generating/using a Gradle wrapper, with `gradle test`.
+The debug APK is produced at `love-board/android/app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Privacy notes
 
@@ -89,10 +89,10 @@ npm install
 npm run typecheck
 ```
 
-Android (with JDK 17, SDK 36, and Gradle 8.13 installed):
+Android (with JDK 17 and SDK 36 installed):
 
 ```bash
 cd love-board/android
-gradle test
-gradle assembleDebug
+./gradlew test
+./gradlew assembleDebug
 ```
