@@ -1,0 +1,39 @@
+// Throwaway RSA keypair for tests ONLY — never used for anything real.
+// Lets the FCM JWT signer (crypto.subtle) run so we can exercise the push path.
+
+const PRIVATE_KEY = `-----BEGIN PRIVATE KEY-----
+MIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQDD/pYoWgu3r0IL
+SJCNXZ/Etw0OhpESFQKCg78pRGkhCjTsYKwkG7PmA80hsEqzTdY1iy43tpvXNHZz
+AVWXZeuDzGDek1XMaMD2/cC5PXTLiec2n7GX7uyvsiVhdA1YhqbBqvgFeDW5/Lqu
+fUwSz1CuVeUHCdoPep1lQWFdY4CuGTmjhaWZOVrr0NKuw20wiDmUXEWm8esmBje3
+GlDBabmLbupgAt9sVWsjlj9qpfg/mRjNvr5qNX1iBvpBvZlVVbJi6F0rmuN36q3P
+PQvltzlxXwBa8CAcuAit1EmCBg96M/C0EhP3JCpWIjoOm4aVTqei/b0mo5wL2rfm
+vL0UEc4pAgMBAAECggEAHB1T+tvX3HSGe8nf+ndYqMY9WD0TaE2dO42ciVXn4rZt
+Gw9PAir7Jl6bOV7piEj9FlctvQ4z0q4S47JoTbxwCUrzBlqKLzVDoOqLj8byDxRs
+F1jXB91dFGLwm8ci9vTxzMwyoc45nsFTIh6VIAmfIDLwFI9kOV40X8b+KYBRgCeb
+qoGz0ElAiUir+rqOfGz2X5mHkJ4nBmiy18SctoMYe0I8y5UYoptXJU6qvh4VSLXY
+g6Aa+wYEQNrJ0FXrWn7iaLvi1kfRRafEbTYGYDd70BWL7EZ0nzExjj9ZJvmRJWct
+jvvS+sVQG/osm4uK2FXG6kGbkWm4LMlAe5H4Scf9EQKBgQD0peeuYg7GTCuFlRja
+xC+hotoDx0j/PbcY7Ea+FyV4BjGPXErRyye+3O0WPryaTXdvUFgcJbsrHrV/W4Eb
+kw2Gw2AZ0XZ7HFjqszeZvPqbrLDxu9bRfLlbxOfZUngScYwQfs40imV8WaFL1aZ5
+FzPifngtapiBE8One2n+rFcl/QKBgQDNFr3KSM9xWD1vNcEWFhfC+wPfgsE/p7ls
+f01WZjGoQQGN8RGOW/wXfqA6R0+U7l68RDnSdo5UJToLB8rWP7O8a+vU89geP7X6
+Mtsc3VZqv7bMUYjEWtUumYwjVKavC2ytJTA2fmjumRMzSc8p3uvs+x274CvZMS6j
+lMivizQqnQKBgBLexRsHRzp2X5kDIhKltULTa9uEwJWnbfsHJoG9CU/TsnjrVn4O
+HHe1VLg1iJiiRwcX/GPXaTNvP/Kd3TyCQDXX1g7HwErIqfcYcb5y/CWL0W4j3fL0
+mtuAOZ3ipY5Ooc4X6dHVpvRLeYx+40NNzdu3g4+FPFQgcSP2+fsB0gsFAoGBALv2
+O7tJP9YBqUxjV7OGTADHTaVrkPFmJurpQVgOETTDX0lXx19RrplZ1D+VW7qDPRAO
+92+MeKVl+OxjF+OEPpZR0rI5SblvarkEIw0xTiJH0qEvmMlc9kTfNTCsRJfpQJDv
+pGBNOp5ybMZ0vwkA5fkrrPSjX4yPJs+FbOh2DDmBAoGBAJhjod2hwJKGs+Ot5XZc
+gwBKfw8dYYnHQhZUZzEQlIm7cCxcl/S8U3x5d2L3nHu1lLk3wD88jgcdr7lLR7vx
+K2wuq9yhqgITwkNr7xn+gOFY6oqFY1K69Rg/HPqkgLb724Fb8o48Fo9P1JXhGBdJ
+MZ9GnFifI3kStHg9fnSWfhVd
+-----END PRIVATE KEY-----`;
+
+export const TEST_SERVICE_ACCOUNT = {
+  client_email: "love-board@love-test.iam.gserviceaccount.com",
+  private_key: PRIVATE_KEY,
+  project_id: "love-test",
+};
+
+export const TEST_SA_JSON = JSON.stringify(TEST_SERVICE_ACCOUNT);

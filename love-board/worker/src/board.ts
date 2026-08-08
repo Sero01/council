@@ -9,9 +9,6 @@ const BOARD_H = 1350;
 
 const MAX_SNAPSHOT_BYTES = 2_000_000;
 
-// Don't ping the phones more than once per this window (a drawing flurry = one ping).
-const PUSH_COOLDOWN_MS = 15_000;
-
 type StrokeOp = {
   id: string;
   author: string;
@@ -38,7 +35,6 @@ type Op = StrokeOp | TextOp;
 export class Board extends DurableObject<Env> {
   private sessions = new Map<WebSocket, { author: string; authed: boolean }>();
   private secret: string | null = null;
-  private lastPushAt = 0;
   private boardIdStr = "";
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -295,13 +291,10 @@ export class Board extends DurableObject<Env> {
   private async notifyPeers(): Promise<void> {
     if (this.getMeta("pending") !== "1") return; // no fresh draw (e.g. reconnect upload)
     const sa = parseServiceAccount(this.env.FCM_SERVICE_ACCOUNT);
-    if (!sa) return; // FCM not configured — feature simply stays off.
+    if (!sa) return; // FCM not configured — feature simply stays off (pending kept).
 
-    const now = Date.now();
-    if (now - this.lastPushAt < PUSH_COOLDOWN_MS) return; // leave pending for a later upload
     // Consume synchronously (before any await) so a mirrored upload can't double-send.
     this.setMeta("pending", "0");
-    this.lastPushAt = now;
 
     const author = this.getMeta("pending_author") ?? "";
     const fids = selectPeerFids(this.loadDevices(), author);
