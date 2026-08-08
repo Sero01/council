@@ -14,6 +14,22 @@ export interface Invite {
   secret: string;
 }
 
+export function createBoardCredentials(
+  randomBytes: () => Uint8Array = () => crypto.getRandomValues(new Uint8Array(24)),
+): Invite {
+  const bytes = randomBytes();
+  if (bytes.length < 16) throw new Error("at least 16 random bytes are required");
+  const encoded = bytesToBase64Url(bytes);
+  return {
+    boardId: `board-${encoded.slice(0, 12)}`,
+    secret: encoded,
+  };
+}
+
+export function buildInviteUrl(session: Session): string {
+  return `${session.appUrl.replace(/\/$/, "")}/#/join/${session.boardId}?key=${encodeURIComponent(session.secret)}`;
+}
+
 export function readInvite(hash: string): Invite | null {
   const match = /^#\/join\/([^?]+)\??(.*)$/.exec(hash);
   if (!match || !BOARD_ID_RE.test(match[1])) return null;
@@ -71,4 +87,12 @@ function isHttpUrl(value: string): boolean {
   } catch {
     return false;
   }
+}
+
+function bytesToBase64Url(bytes: Uint8Array): string {
+  let binary = "";
+  bytes.forEach((byte) => {
+    binary += String.fromCharCode(byte);
+  });
+  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 }

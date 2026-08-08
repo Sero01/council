@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildInviteUrl,
   clearSession,
+  createBoardCredentials,
   loadSession,
   readInvite,
   saveSession,
@@ -48,6 +50,21 @@ describe("readInvite", () => {
   it("rejects unsafe board identifiers and empty secrets", () => {
     expect(readInvite("#/join/bad%2Fid?key=rose-petal")).toBeNull();
     expect(readInvite("#/join/us-two?key=")).toBeNull();
+  });
+});
+
+describe("invites", () => {
+  it("builds a fragment-only credential link", () => {
+    expect(buildInviteUrl(session)).toBe(
+      "https://love.example/#/join/us-two?key=rose-petal",
+    );
+  });
+
+  it("creates URL-safe, non-empty credentials", () => {
+    const credentials = createBoardCredentials(() => new Uint8Array(24).fill(7));
+    expect(credentials.boardId).toMatch(/^[A-Za-z0-9_-]{1,64}$/);
+    expect(credentials.secret).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect(credentials.secret.length).toBeGreaterThan(20);
   });
 });
 
