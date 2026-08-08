@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { parseServiceAccount, sendPush } from "./fcm";
 import type { Env } from "./index";
 
 // Fixed logical canvas — portrait, phone-first. Change here to reshape the board.
@@ -6,6 +7,9 @@ const BOARD_W = 1080;
 const BOARD_H = 1350;
 
 const MAX_SNAPSHOT_BYTES = 2_000_000;
+
+// Don't ping the phones more than once per this window (a drawing flurry = one ping).
+const PUSH_COOLDOWN_MS = 15_000;
 
 type StrokeOp = {
   id: string;
@@ -33,6 +37,12 @@ type Op = StrokeOp | TextOp;
 export class Board extends DurableObject<Env> {
   private sessions = new Map<WebSocket, { author: string; authed: boolean }>();
   private secret: string | null = null;
+  // Author of the most recent committed change — the one person NOT to notify.
+  private lastDrawAuthor = "";
+  private lastPushAt = 0;
+  private boardIdStr = "";
+  // Only real draws notify; a reconnect/init snapshot upload must not ping anyone.
+  private pendingNotify = false;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -40,7 +50,8 @@ export class Board extends DurableObject<Env> {
       this.ctx.storage.sql.exec(
         `CREATE TABLE IF NOT EXISTS ops(seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT, data TEXT);
          CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);
-         CREATE TABLE IF NOT EXISTS snap(id INTEGER PRIMARY KEY, png BLOB, etag TEXT);`,
+         CREATE TABLE IF NOT EXISTS snap(id INTEGER PRIMARY KEY, png BLOB, etag TEXT);
+         CREATE TABLE IF NOT EXISTS tokens(token TEXT PRIMARY KEY, author TEXT, ts INTEGER);`,
       );
       const rows = this.ctx.storage.sql.exec("SELECT v FROM meta WHERE k='secret'").toArray();
       this.secret = rows.length ? (rows[0].v as string) : null;
@@ -49,9 +60,12 @@ export class Board extends DurableObject<Env> {
 
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
-    const action = url.pathname.split("/").filter(Boolean)[3];
+    const parts = url.pathname.split("/").filter(Boolean);
+    this.boardIdStr = parts[2] ?? this.boardIdStr; // remember which board we are, for push payloads
+    const action = parts[3];
     if (action === "ws") return this.handleWs(req);
     if (action === "snapshot") return this.handleSnapshot(req);
+    if (action === "register") return this.handleRegister(req);
     return new Response("not found", { status: 404 });
   }
 
@@ -134,6 +148,7 @@ export class Board extends DurableObject<Env> {
         const op = normalizeOp(msg.op, author);
         if (op) {
           this.appendOp(op);
+          this.markDraw(author);
           this.broadcast({ t: "op", op }, sender);
         }
         break;
@@ -141,12 +156,16 @@ export class Board extends DurableObject<Env> {
 
       case "undo": {
         const id = this.undoLast(author);
-        if (id) this.broadcast({ t: "removed", id }); // to all, so both re-render identically
+        if (id) {
+          this.markDraw(author);
+          this.broadcast({ t: "removed", id }); // to all, so both re-render identically
+        }
         break;
       }
 
       case "clear":
         this.ctx.storage.sql.exec("DELETE FROM ops");
+        this.markDraw(author);
         this.broadcast({ t: "cleared" });
         break;
     }
@@ -207,6 +226,8 @@ export class Board extends DurableObject<Env> {
       if (buf.byteLength > MAX_SNAPSHOT_BYTES) return new Response("too large", { status: 413 });
       const etag = `"${Date.now().toString(36)}"`;
       this.ctx.storage.sql.exec("INSERT OR REPLACE INTO snap(id,png,etag) VALUES(1,?,?)", buf, etag);
+      // Snapshot is now fresh — notify the other person's phone(s).
+      this.ctx.waitUntil(this.notifyPeers());
       return new Response(null, { status: 204, headers: { ETag: etag } });
     }
 
@@ -224,6 +245,66 @@ export class Board extends DurableObject<Env> {
     }
 
     return new Response("method not allowed", { status: 405 });
+  }
+
+  // --- push notifications ---------------------------------------------------
+
+  // A phone registers its FCM token (with the same display name it uses on the board).
+  private async handleRegister(req: Request): Promise<Response> {
+    if (!this.bearer(req)) return new Response("unauthorized", { status: 401 });
+    if (req.method !== "POST") return new Response("method not allowed", { status: 405 });
+
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return new Response("bad json", { status: 400 });
+    }
+    const token = typeof body?.token === "string" ? body.token.trim() : "";
+    if (!token || token.length > 4096) return new Response("bad token", { status: 400 });
+    const author = typeof body?.author === "string" ? body.author.slice(0, 40) : "";
+
+    this.ctx.storage.sql.exec(
+      "INSERT OR REPLACE INTO tokens(token,author,ts) VALUES(?,?,?)",
+      token,
+      author,
+      Date.now(),
+    );
+    return new Response(null, { status: 204 });
+  }
+
+  // Remember who just changed the board, so the next snapshot upload notifies the peer.
+  private markDraw(author: string) {
+    this.lastDrawAuthor = author;
+    this.pendingNotify = true;
+  }
+
+  // Push a "new doodle" ping to every registered device EXCEPT the drawer's own.
+  private async notifyPeers(): Promise<void> {
+    if (!this.pendingNotify) return; // snapshot upload with no fresh draw (e.g. reconnect)
+    const sa = parseServiceAccount(this.env.FCM_SERVICE_ACCOUNT);
+    if (!sa) return; // FCM not configured — feature simply stays off.
+
+    const now = Date.now();
+    if (now - this.lastPushAt < PUSH_COOLDOWN_MS) return; // keep pending for the next upload
+    this.pendingNotify = false;
+    this.lastPushAt = now;
+
+    const author = this.lastDrawAuthor;
+    const rows = this.ctx.storage.sql
+      .exec("SELECT token FROM tokens WHERE author <> ?", author)
+      .toArray();
+    if (!rows.length) return;
+
+    const data = { type: "doodle", boardId: this.boardIdStr, author };
+    const collapseKey = this.boardIdStr || "love-board";
+    for (const r of rows) {
+      const token = r.token as string;
+      const result = await sendPush(sa, token, data, collapseKey);
+      if (result === "gone") {
+        this.ctx.storage.sql.exec("DELETE FROM tokens WHERE token=?", token);
+      }
+    }
   }
 }
 
