@@ -1,0 +1,11 @@
+<resources>
+    <style name="Theme.LoveBoard" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#8F3158</item>
+        <item name="android:navigationBarColor">#FFF8F5</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+    <style name="Theme.LoveBoard.Config" parent="Theme.LoveBoard">
+        <item name="android:windowBackground">#FFF8F5</item>
+    </style>
+</resources>

@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">Love Board</string>
+    <string name="widget_description">The latest drawing from your private Love Board</string>
+    <string name="widget_image_description">Latest shared Love Board drawing</string>
+    <string name="widget_waiting">Your next little surprise will appear here ♥</string>
+    <string name="config_title">Put your board here</string>
+    <string name="config_help">Paste the private invite link from Love Board and the Worker API address used by the web app.</string>
+    <string name="invite_url_hint">Private invite link</string>
+    <string name="api_url_hint">Worker API URL</string>
+    <string name="invalid_configuration">Check both links. Remote links must use HTTPS and the invite must include its key.</string>
+    <string name="add_widget">Add Love Board widget</string>
+</resources>
