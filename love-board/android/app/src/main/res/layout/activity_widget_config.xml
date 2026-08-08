@@ -27,10 +27,20 @@
             android:textSize="15sp" />
 
         <EditText
-            android:id="@+id/invite_url"
+            android:id="@+id/author_name"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
+            android:hint="@string/author_name_hint"
+            android:inputType="textPersonName"
+            android:maxLength="40"
+            android:minHeight="56dp" />
+
+        <EditText
+            android:id="@+id/invite_url"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
             android:hint="@string/invite_url_hint"
             android:importantForAutofill="no"
             android:inputType="textUri"

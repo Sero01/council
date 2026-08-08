@@ -5,6 +5,7 @@
     <string name="widget_waiting">Your next little surprise will appear here ♥</string>
     <string name="config_title">Put your board here</string>
     <string name="config_help">Paste the private invite link from Love Board and the Worker API address used by the web app.</string>
+    <string name="author_name_hint">Your board name (enter once)</string>
     <string name="invite_url_hint">Private invite link</string>
     <string name="api_url_hint">Worker API URL</string>
     <string name="invalid_configuration">Check both links. Remote links must use HTTPS and the invite must include its key.</string>

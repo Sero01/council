@@ -69,5 +69,5 @@ class SnapshotClientTest {
     }
 
     private fun client() = SnapshotClient()
-    private fun config() = BoardConfig(server.url("/").toString().removeSuffix("/"), "us-two", "rose", "https://love.example/#/join/us-two?key=rose")
+    private fun config() = BoardConfig(server.url("/").toString().removeSuffix("/"), "us-two", "rose", "https://love.example/", "Parvez")
 }

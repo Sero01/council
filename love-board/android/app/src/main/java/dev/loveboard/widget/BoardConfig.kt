@@ -9,17 +9,24 @@ data class BoardConfig(
     val boardId: String,
     val secret: String,
     val appUrl: String,
+    val author: String,
 ) {
     val snapshotUrl: String
         get() = "$apiBase/api/boards/$boardId/snapshot"
 
+    val inviteUrl: String
+        get() = "${appUrl.removeSuffix("/")}/#/join/$boardId?key=${java.net.URLEncoder.encode(secret, StandardCharsets.UTF_8)}"
+
     companion object {
         private val boardIdPattern = Regex("^[A-Za-z0-9_-]{1,64}$")
 
-        fun fromInvite(inviteUrl: String, apiUrl: String): BoardConfig? {
+        fun fromInvite(inviteUrl: String, apiUrl: String, author: String): BoardConfig? {
             val invite = runCatching { URI(inviteUrl.trim()) }.getOrNull() ?: return null
             val api = runCatching { URI(apiUrl.trim()) }.getOrNull() ?: return null
             if (!isAllowed(invite) || !isAllowed(api)) return null
+
+            val normalizedAuthor = author.trim()
+            if (normalizedAuthor.isEmpty() || normalizedAuthor.length > 40) return null
 
             val fragment = invite.rawFragment ?: return null
             val match = Regex("^/join/([^?]+)\\?(.*)$").matchEntire(fragment) ?: return null
@@ -35,8 +42,15 @@ data class BoardConfig(
                 apiBase = apiUrl.trim().removeSuffix("/"),
                 boardId = boardId,
                 secret = secret,
-                appUrl = inviteUrl.trim(),
+                appUrl = cleanAppUrl(inviteUrl) ?: return null,
+                author = normalizedAuthor,
             )
+        }
+
+        fun cleanAppUrl(value: String): String? {
+            val clean = value.trim().substringBefore('#')
+            val uri = runCatching { URI(clean) }.getOrNull() ?: return null
+            return clean.takeIf { isAllowed(uri) }
         }
 
         private fun isAllowed(uri: URI): Boolean =

@@ -27,15 +27,21 @@ class WidgetConfigActivity : Activity() {
 
         val invite = findViewById<EditText>(R.id.invite_url)
         val api = findViewById<EditText>(R.id.api_url)
+        val author = findViewById<EditText>(R.id.author_name)
         val error = findViewById<TextView>(R.id.config_error)
         val existing = BoardPreferences.load(this, widgetId)
         if (existing != null) {
-            invite.setText(existing.appUrl)
+            invite.setText(existing.inviteUrl)
             api.setText(existing.apiBase)
+            author.setText(existing.author)
         }
 
         findViewById<Button>(R.id.save_widget).setOnClickListener {
-            val config = BoardConfig.fromInvite(invite.text.toString(), api.text.toString())
+            val config = BoardConfig.fromInvite(
+                invite.text.toString(),
+                api.text.toString(),
+                author.text.toString(),
+            )
             if (config == null) {
                 error.setText(R.string.invalid_configuration)
                 return@setOnClickListener
