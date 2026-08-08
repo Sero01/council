@@ -52,6 +52,19 @@ class DeviceRegistrationClientTest {
         assertEquals("HTTP 401", (result as RegistrationResult.Failed).message)
     }
 
+    @Test
+    fun `deletes the installation registration`() {
+        server.enqueue(MockResponse().setResponseCode(204))
+
+        val result = DeviceRegistrationClient().unregister(config(), "install_abcdefghijklmnop")
+
+        assertEquals(RegistrationResult.Success, result)
+        val request = server.takeRequest()
+        assertEquals("DELETE", request.method)
+        assertEquals("/api/boards/us-two/devices/install_abcdefghijklmnop", request.path)
+        assertEquals("Bearer rose", request.getHeader("Authorization"))
+    }
+
     private fun config() = BoardConfig(
         apiBase = server.url("/").toString().removeSuffix("/"),
         boardId = "us-two",

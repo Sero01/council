@@ -21,7 +21,11 @@ class LoveBoardWidget : AppWidgetProvider() {
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         appWidgetIds.forEach { widgetId ->
+            val config = BoardPreferences.load(context, widgetId)
             BoardPreferences.delete(context, widgetId)
+            if (config != null && !BoardPreferences.hasBoard(context, config.boardId)) {
+                DeviceRegistrar.unregister(context, config)
+            }
             WorkManager.getInstance(context).cancelUniqueWork(WidgetRefreshWorker.immediateName(widgetId))
             WorkManager.getInstance(context).cancelUniqueWork(WidgetRefreshWorker.periodicName(widgetId))
         }

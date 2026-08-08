@@ -26,6 +26,14 @@ object DeviceRegistrar {
         registerFid(context, fid, configs)
     }
 
+    fun unregister(context: Context, config: BoardConfig) {
+        val appContext = context.applicationContext
+        val installationId = BoardPreferences.installationId(appContext)
+        executor.execute {
+            DeviceRegistrationClient().unregister(config, installationId)
+        }
+    }
+
     private fun registerFid(context: Context, fid: String, configs: List<BoardConfig>) {
         val appContext = context.applicationContext
         val installationId = BoardPreferences.installationId(appContext)

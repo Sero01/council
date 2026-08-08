@@ -52,6 +52,11 @@ object BoardPreferences {
     fun snapshotFile(context: Context, widgetId: Int): File =
         File(context.filesDir, "love-board-widget-$widgetId.png")
 
+    fun hasBoard(context: Context, boardId: String): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).all.any { (name, value) ->
+            name.endsWith(".board") && value == boardId
+        }
+
     fun delete(context: Context, widgetId: Int) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .remove(key(widgetId, "api"))

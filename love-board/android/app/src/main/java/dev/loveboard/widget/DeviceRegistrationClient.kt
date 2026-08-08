@@ -22,7 +22,7 @@ class DeviceRegistrationClient(
         if (fid.isBlank() || fid.length > 256) return RegistrationResult.Failed("invalid Firebase installation id")
         val json = "{\"fid\":\"${escapeJson(fid)}\",\"author\":\"${escapeJson(config.author)}\"}"
         val request = Request.Builder()
-            .url("${config.apiBase}/api/boards/${config.boardId}/devices/$installationId")
+            .url(registrationUrl(config, installationId))
             .header("Authorization", "Bearer ${config.secret}")
             .put(json.toRequestBody(JSON))
             .build()
@@ -34,6 +34,24 @@ class DeviceRegistrationClient(
             }
         }.getOrElse { RegistrationResult.Failed(it.message ?: "registration failed") }
     }
+
+    fun unregister(config: BoardConfig, installationId: String): RegistrationResult {
+        if (!INSTALLATION_ID.matches(installationId)) return RegistrationResult.Failed("invalid installation id")
+        val request = Request.Builder()
+            .url(registrationUrl(config, installationId))
+            .header("Authorization", "Bearer ${config.secret}")
+            .delete()
+            .build()
+        return runCatching {
+            http.newCall(request).execute().use { response ->
+                if (response.isSuccessful) RegistrationResult.Success
+                else RegistrationResult.Failed("HTTP ${response.code}")
+            }
+        }.getOrElse { RegistrationResult.Failed(it.message ?: "unregistration failed") }
+    }
+
+    private fun registrationUrl(config: BoardConfig, installationId: String): String =
+        "${config.apiBase}/api/boards/${config.boardId}/devices/$installationId"
 
     private companion object {
         val JSON = "application/json; charset=utf-8".toMediaType()
