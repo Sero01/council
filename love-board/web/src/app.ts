@@ -1,3 +1,4 @@
+import { catParade } from "./cats";
 import { buildInviteUrl, clearSession, createBoardCredentials, loadSession, readInvite, saveSession, type Session } from "./session";
 import { mountToolbar, type ToolbarBoard } from "./toolbar";
 
@@ -13,6 +14,7 @@ export interface BoardFactoryOptions {
   author: string;
   onStatus(status: "connecting" | "open" | "closed"): void;
   onPeerCursor(x: number, y: number | null): void;
+  onPresence(count: number): void;
 }
 
 export interface AppEnvironment {
@@ -28,7 +30,9 @@ export interface AppEnvironment {
 export function mountApp(root: HTMLElement, env: AppEnvironment): () => void {
   const invite = readInvite(env.hash);
   const stored = loadSession(env.storage);
-  if (!invite && stored) return mountBoard(root, env, stored);
+  // Skip onboarding whenever we already have a session — even if the widget
+  // reopened the invite link — as long as it's for the same board.
+  if (stored && (!invite || invite.boardId === stored.boardId)) return mountBoard(root, env, stored);
 
   root.innerHTML = `
     <section class="welcome-card">
@@ -67,7 +71,11 @@ function mountBoard(root: HTMLElement, env: AppEnvironment, session: Session): (
   root.innerHTML = `
     <section class="board-screen">
       <header class="board-header">
-        <div><p class="eyebrow">Our little canvas</p><h1>Love Board</h1></div>
+        <div>
+          <p class="eyebrow">Our little canvas</p>
+          <h1>Love Board</h1>
+          <div class="cat-parade" data-cats aria-label="People here">${catParade(1)}</div>
+        </div>
         <div class="header-actions">
           <span class="connection" data-status>Connecting…</span>
           <button class="quiet-button" type="button" data-share>Invite</button>
@@ -88,6 +96,7 @@ function mountBoard(root: HTMLElement, env: AppEnvironment, session: Session): (
   const canvas = root.querySelector<HTMLCanvasElement>("canvas")!;
   const status = root.querySelector<HTMLElement>("[data-status]")!;
   const peerCursor = root.querySelector<HTMLElement>(".peer-cursor")!;
+  const cats = root.querySelector<HTMLElement>("[data-cats]")!;
   const board = env.createBoard({
     canvas,
     apiBase: session.apiBase,
@@ -103,6 +112,10 @@ function mountBoard(root: HTMLElement, env: AppEnvironment, session: Session): (
       if (y === null) return;
       peerCursor.style.left = `${(x / 1080) * 100}%`;
       peerCursor.style.top = `${(y / 1350) * 100}%`;
+    },
+    onPresence: (count) => {
+      cats.innerHTML = catParade(count);
+      cats.dataset.count = String(count);
     },
   });
   const unmountToolbar = mountToolbar(root.querySelector<HTMLElement>("[data-toolbar]")!, board);

@@ -1,4 +1,4 @@
-export type DrawingTool = "pen" | "eraser" | "text";
+export type DrawingTool = "pen" | "eraser";
 
 export interface ToolbarBoard {
   setTool(tool: DrawingTool): void;
@@ -17,7 +17,6 @@ export function mountToolbar(root: HTMLElement, board: ToolbarBoard): () => void
     <div class="tool-group" role="group" aria-label="Tool">
       <button class="tool-button is-active" type="button" data-tool="pen" aria-pressed="true">Pen</button>
       <button class="tool-button" type="button" data-tool="eraser" aria-pressed="false">Erase</button>
-      <button class="tool-button" type="button" data-tool="text" aria-pressed="false">Text</button>
     </div>
     <div class="palette" role="group" aria-label="Ink color">
       ${COLORS.map(

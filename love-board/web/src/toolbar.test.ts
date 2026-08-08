@@ -27,8 +27,9 @@ describe("mountToolbar", () => {
     expect(board.setTool).toHaveBeenCalledWith("eraser");
     expect(root.querySelector('[data-tool="eraser"]')!.getAttribute("aria-pressed")).toBe("true");
 
-    root.querySelector<HTMLButtonElement>('[data-tool="text"]')!.click();
-    expect(board.setTool).toHaveBeenCalledWith("text");
+    root.querySelector<HTMLButtonElement>('[data-tool="pen"]')!.click();
+    expect(board.setTool).toHaveBeenCalledWith("pen");
+    expect(root.querySelector('[data-tool="text"]')).toBeNull();
   });
 
   it("updates color and brush size", () => {

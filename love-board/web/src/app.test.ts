@@ -78,4 +78,17 @@ describe("mountApp", () => {
     }));
     expect(document.querySelector(".toolbar")).not.toBeNull();
   });
+
+  it("skips onboarding when reopening the invite link for a saved board", () => {
+    const env = environment({ hash: "#/join/us-two?key=rose" });
+    env.storage.setItem("love-board.session", JSON.stringify({
+      boardId: "us-two", secret: "rose", author: "Parvez",
+      apiBase: env.apiBase, appUrl: env.appUrl,
+    }));
+    mountApp(document.querySelector("#app")!, env);
+
+    expect(env.createBoard).toHaveBeenCalledOnce();
+    expect(document.querySelector('[name="author"]')).toBeNull();
+    expect(document.querySelector(".cat-parade")).not.toBeNull();
+  });
 });

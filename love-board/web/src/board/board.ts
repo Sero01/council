@@ -12,6 +12,7 @@ export interface BoardOptions {
   author: string;
   onStatus?: (s: "connecting" | "open" | "closed") => void;
   onPeerCursor?: (x: number, y: number | null) => void;
+  onPresence?: (count: number) => void;
 }
 
 const SNAPSHOT_DEBOUNCE_MS = 1500;
@@ -22,7 +23,7 @@ const SNAPSHOT_DEBOUNCE_MS = 1500;
  * drives tools via setTool/setColor/setSize/undo/clear. Text is handled inline.
  */
 export class BoardClient {
-  tool: Tool | "text" = "pen";
+  tool: Tool = "pen";
   color = "#111827";
   size = 6;
 
@@ -64,7 +65,7 @@ export class BoardClient {
 
   // --- public controls ------------------------------------------------------
 
-  setTool(t: Tool | "text") {
+  setTool(t: Tool) {
     this.tool = t;
   }
   setColor(c: string) {
@@ -130,6 +131,11 @@ export class BoardClient {
         this.committed = msg.ops;
         this.live.clear();
         this.requestRender();
+        // Push a fresh snapshot on (re)connect so the widget reflects current state.
+        if (msg.ops.length) this.scheduleSnapshot();
+        break;
+      case "presence":
+        this.opts.onPresence?.(msg.count);
         break;
       case "op":
         this.live.delete(msg.op.id);
@@ -184,10 +190,6 @@ export class BoardClient {
 
   private onPointerDown = (e: PointerEvent) => {
     const [x, y] = this.toBoard(e);
-    if (this.tool === "text") {
-      this.openTextInput(e.clientX, e.clientY, x, y);
-      return;
-    }
     this.canvas.setPointerCapture(e.pointerId);
     const id = uid();
     this.drawingId = id;
@@ -249,63 +251,6 @@ export class BoardClient {
     if (!this.drawingId || this.pendingPoints.length === 0) return;
     this.send({ t: "stroke_points", id: this.drawingId, points: this.pendingPoints });
     this.pendingPoints = [];
-  }
-
-  // --- text -----------------------------------------------------------------
-
-  private openTextInput(clientX: number, clientY: number, boardX: number, boardY: number) {
-    const parent = this.canvas.parentElement ?? document.body;
-    const input = document.createElement("input");
-    input.type = "text";
-    input.className = "board-text-input";
-    Object.assign(input.style, {
-      position: "fixed",
-      left: `${clientX}px`,
-      top: `${clientY}px`,
-      font: `${this.displayScale() * this.size * 3}px sans-serif`,
-      color: this.color,
-      background: "transparent",
-      border: "1px dashed rgba(0,0,0,.4)",
-      outline: "none",
-      zIndex: "1000",
-    } as CSSStyleDeclaration);
-    parent.appendChild(input);
-    input.focus();
-
-    let done = false; // guard: removing the input fires blur, which re-calls commit
-    const commit = () => {
-      if (done) return;
-      done = true;
-      const text = input.value.trim();
-      input.remove();
-      if (!text) return;
-      const op: Op = {
-        id: uid(),
-        author: this.opts.author,
-        kind: "text",
-        x: boardX,
-        y: boardY,
-        text,
-        color: this.color,
-        size: this.size * 3, // text reads larger than a stroke of the same size
-      };
-      this.committed.push(op);
-      this.send({ t: "text", op });
-      this.requestRender();
-      this.scheduleSnapshot();
-    };
-    input.addEventListener("keydown", (ev) => {
-      if (ev.key === "Enter") commit();
-      if (ev.key === "Escape") {
-        done = true;
-        input.remove();
-      }
-    });
-    input.addEventListener("blur", commit);
-  }
-
-  private displayScale(): number {
-    return this.canvas.getBoundingClientRect().width / BOARD_W || 1;
   }
 
   // --- rendering ------------------------------------------------------------

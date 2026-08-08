@@ -100,6 +100,7 @@ export class Board extends DurableObject<Env> {
           sess.authed = true;
           sess.author = typeof msg.author === "string" ? msg.author.slice(0, 40) : "anon";
           server.send(JSON.stringify({ t: "init", w: BOARD_W, h: BOARD_H, ops: this.loadOps() }));
+          this.broadcastPresence();
         } else {
           server.close(4001, "unauthorized");
         }
@@ -108,7 +109,10 @@ export class Board extends DurableObject<Env> {
       this.onMessage(server, sess.author, msg);
     });
 
-    const drop = () => this.sessions.delete(server);
+    const drop = () => {
+      this.sessions.delete(server);
+      this.broadcastPresence();
+    };
     server.addEventListener("close", drop);
     server.addEventListener("error", drop);
 
@@ -146,6 +150,13 @@ export class Board extends DurableObject<Env> {
         this.broadcast({ t: "cleared" });
         break;
     }
+  }
+
+  // Tell everyone how many people are currently on the board (for the cat parade).
+  private broadcastPresence() {
+    let count = 0;
+    for (const s of this.sessions.values()) if (s.authed) count++;
+    this.broadcast({ t: "presence", count });
   }
 
   private broadcast(msg: unknown, except?: WebSocket) {
