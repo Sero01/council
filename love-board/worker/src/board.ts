@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { parseServiceAccount, sendPush } from "./fcm";
+import { normalizeAuthor, selectPeerFids, type Device } from "./logic";
 import type { Env } from "./index";
 
 // Fixed logical canvas — portrait, phone-first. Change here to reshape the board.
@@ -37,12 +38,8 @@ type Op = StrokeOp | TextOp;
 export class Board extends DurableObject<Env> {
   private sessions = new Map<WebSocket, { author: string; authed: boolean }>();
   private secret: string | null = null;
-  // Author of the most recent committed change — the one person NOT to notify.
-  private lastDrawAuthor = "";
   private lastPushAt = 0;
   private boardIdStr = "";
-  // Only real draws notify; a reconnect/init snapshot upload must not ping anyone.
-  private pendingNotify = false;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -51,7 +48,7 @@ export class Board extends DurableObject<Env> {
         `CREATE TABLE IF NOT EXISTS ops(seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT, data TEXT);
          CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);
          CREATE TABLE IF NOT EXISTS snap(id INTEGER PRIMARY KEY, png BLOB, etag TEXT);
-         CREATE TABLE IF NOT EXISTS tokens(token TEXT PRIMARY KEY, author TEXT, ts INTEGER);`,
+         CREATE TABLE IF NOT EXISTS devices(installation_id TEXT PRIMARY KEY, fid TEXT, author TEXT, author_norm TEXT, ts INTEGER);`,
       );
       const rows = this.ctx.storage.sql.exec("SELECT v FROM meta WHERE k='secret'").toArray();
       this.secret = rows.length ? (rows[0].v as string) : null;
@@ -65,7 +62,7 @@ export class Board extends DurableObject<Env> {
     const action = parts[3];
     if (action === "ws") return this.handleWs(req);
     if (action === "snapshot") return this.handleSnapshot(req);
-    if (action === "register") return this.handleRegister(req);
+    if (action === "devices") return this.handleDevice(req, parts[4] ?? "");
     return new Response("not found", { status: 404 });
   }
 
@@ -249,62 +246,93 @@ export class Board extends DurableObject<Env> {
 
   // --- push notifications ---------------------------------------------------
 
-  // A phone registers its FCM token (with the same display name it uses on the board).
-  private async handleRegister(req: Request): Promise<Response> {
+  // Idempotent per-installation registration. PUT upserts the device's FID +
+  // display name (keyed by a stable installationId, so a rotated FID replaces
+  // rather than duplicates); DELETE removes it when the last widget is gone.
+  private async handleDevice(req: Request, installationId: string): Promise<Response> {
     if (!this.bearer(req)) return new Response("unauthorized", { status: 401 });
-    if (req.method !== "POST") return new Response("method not allowed", { status: 405 });
-
-    let body: any;
-    try {
-      body = await req.json();
-    } catch {
-      return new Response("bad json", { status: 400 });
+    if (!installationId || installationId.length > 200) {
+      return new Response("bad installation id", { status: 400 });
     }
-    const token = typeof body?.token === "string" ? body.token.trim() : "";
-    if (!token || token.length > 4096) return new Response("bad token", { status: 400 });
-    const author = typeof body?.author === "string" ? body.author.slice(0, 40) : "";
 
-    this.ctx.storage.sql.exec(
-      "INSERT OR REPLACE INTO tokens(token,author,ts) VALUES(?,?,?)",
-      token,
-      author,
-      Date.now(),
-    );
-    return new Response(null, { status: 204 });
+    if (req.method === "PUT") {
+      let body: any;
+      try {
+        body = await req.json();
+      } catch {
+        return new Response("bad json", { status: 400 });
+      }
+      const fid = typeof body?.fid === "string" ? body.fid.trim() : "";
+      if (!fid || fid.length > 4096) return new Response("bad fid", { status: 400 });
+      const author = typeof body?.author === "string" ? body.author.slice(0, 40) : "";
+      this.ctx.storage.sql.exec(
+        "INSERT OR REPLACE INTO devices(installation_id, fid, author, author_norm, ts) VALUES(?,?,?,?,?)",
+        installationId,
+        fid,
+        author,
+        normalizeAuthor(author),
+        Date.now(),
+      );
+      return new Response(null, { status: 204 });
+    }
+
+    if (req.method === "DELETE") {
+      this.ctx.storage.sql.exec("DELETE FROM devices WHERE installation_id=?", installationId);
+      return new Response(null, { status: 204 });
+    }
+
+    return new Response("method not allowed", { status: 405 });
   }
 
-  // Remember who just changed the board, so the next snapshot upload notifies the peer.
+  // Remember who just changed the board (durably, so it survives DO eviction),
+  // so the next snapshot upload notifies the peer exactly once.
   private markDraw(author: string) {
-    this.lastDrawAuthor = author;
-    this.pendingNotify = true;
+    this.setMeta("pending", "1");
+    this.setMeta("pending_author", author);
   }
 
   // Push a "new doodle" ping to every registered device EXCEPT the drawer's own.
   private async notifyPeers(): Promise<void> {
-    if (!this.pendingNotify) return; // snapshot upload with no fresh draw (e.g. reconnect)
+    if (this.getMeta("pending") !== "1") return; // no fresh draw (e.g. reconnect upload)
     const sa = parseServiceAccount(this.env.FCM_SERVICE_ACCOUNT);
     if (!sa) return; // FCM not configured — feature simply stays off.
 
     const now = Date.now();
-    if (now - this.lastPushAt < PUSH_COOLDOWN_MS) return; // keep pending for the next upload
-    this.pendingNotify = false;
+    if (now - this.lastPushAt < PUSH_COOLDOWN_MS) return; // leave pending for a later upload
+    // Consume synchronously (before any await) so a mirrored upload can't double-send.
+    this.setMeta("pending", "0");
     this.lastPushAt = now;
 
-    const author = this.lastDrawAuthor;
-    const rows = this.ctx.storage.sql
-      .exec("SELECT token FROM tokens WHERE author <> ?", author)
-      .toArray();
-    if (!rows.length) return;
+    const author = this.getMeta("pending_author") ?? "";
+    const fids = selectPeerFids(this.loadDevices(), author);
+    if (!fids.length) return;
 
     const data = { type: "doodle", boardId: this.boardIdStr, author };
     const collapseKey = this.boardIdStr || "love-board";
-    for (const r of rows) {
-      const token = r.token as string;
-      const result = await sendPush(sa, token, data, collapseKey);
-      if (result === "gone") {
-        this.ctx.storage.sql.exec("DELETE FROM tokens WHERE token=?", token);
-      }
+    for (const fid of fids) {
+      const result = await sendPush(sa, fid, data, collapseKey);
+      if (result === "gone") this.ctx.storage.sql.exec("DELETE FROM devices WHERE fid=?", fid);
     }
+  }
+
+  private loadDevices(): Device[] {
+    return this.ctx.storage.sql
+      .exec("SELECT installation_id, fid, author FROM devices")
+      .toArray()
+      .map((r) => ({
+        installationId: r.installation_id as string,
+        fid: r.fid as string,
+        author: r.author as string,
+      }));
+  }
+
+  private getMeta(k: string): string | null {
+    const rows = this.ctx.storage.sql.exec("SELECT v FROM meta WHERE k=?", k).toArray();
+    return rows.length ? (rows[0].v as string) : null;
+  }
+
+  private setMeta(k: string, v: string) {
+    this.ctx.storage.sql.exec("INSERT OR REPLACE INTO meta(k,v) VALUES(?,?)", k, v);
   }
 }
 

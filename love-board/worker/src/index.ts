@@ -28,7 +28,7 @@ export default {
         // WebSocket upgrade is same-origin/no-CORS; forward untouched.
         return stub.fetch(req);
       }
-      if (action === "snapshot" || action === "register") {
+      if (action === "snapshot" || action === "devices") {
         if (req.method === "OPTIONS") return cors(new Response(null, { status: 204 }));
         return cors(await stub.fetch(req));
       }
@@ -42,7 +42,7 @@ export default {
 function cors(res: Response): Response {
   const h = new Headers(res.headers);
   h.set("Access-Control-Allow-Origin", "*");
-  h.set("Access-Control-Allow-Methods", "GET,PUT,POST,OPTIONS");
+  h.set("Access-Control-Allow-Methods", "GET,PUT,DELETE,OPTIONS");
   h.set("Access-Control-Allow-Headers", "Authorization,Content-Type,If-None-Match");
   h.set("Access-Control-Expose-Headers", "ETag");
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });

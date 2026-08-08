@@ -2,6 +2,11 @@
 // Auth uses a service-account JWT exchanged for a short-lived OAuth token,
 // signed with WebCrypto (no external deps). Access tokens are cached per
 // service account until just before they expire.
+//
+// Targets the Firebase Installation ID (message.fid) — the current FCM path
+// (registration tokens were deprecated in SDK 25.1).
+
+import { isGoneError } from "./logic";
 
 export interface ServiceAccount {
   client_email: string;
@@ -58,10 +63,10 @@ async function getAccessToken(sa: ServiceAccount): Promise<string> {
   return json.access_token;
 }
 
-/** Send one push. Returns "ok", "gone" (token unregistered — delete it), or "error". */
+/** Send one push to a Firebase Installation ID. "gone" means the FID is dead — remove it. */
 export async function sendPush(
   sa: ServiceAccount,
-  deviceToken: string,
+  fid: string,
   data: Record<string, string>,
   collapseKey: string,
 ): Promise<"ok" | "gone" | "error"> {
@@ -74,7 +79,7 @@ export async function sendPush(
         headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
         body: JSON.stringify({
           message: {
-            token: deviceToken,
+            fid,
             // Data-only: android builds the notification + refreshes the widget.
             data,
             android: { priority: "high", collapse_key: collapseKey },
@@ -83,9 +88,20 @@ export async function sendPush(
       },
     );
     if (res.ok) return "ok";
-    // 404 (NOT_FOUND) / 403 UNREGISTERED → stale token, drop it.
-    if (res.status === 404 || res.status === 403) return "gone";
-    return "error";
+    // Only drop the FID on confirmed-invalid errors; keep it for transient ones.
+    let errorStatus: string | undefined;
+    const errorCodes: string[] = [];
+    try {
+      const body = (await res.json()) as any;
+      errorStatus = body?.error?.status;
+      const details = body?.error?.details;
+      if (Array.isArray(details)) {
+        for (const d of details) if (typeof d?.errorCode === "string") errorCodes.push(d.errorCode);
+      }
+    } catch {
+      /* no parseable body */
+    }
+    return isGoneError(res.status, errorStatus, errorCodes) ? "gone" : "error";
   } catch {
     return "error";
   }
