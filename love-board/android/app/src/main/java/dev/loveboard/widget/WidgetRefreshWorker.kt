@@ -7,6 +7,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.Worker
 import androidx.work.WorkerParameters
@@ -47,14 +48,24 @@ class WidgetRefreshWorker(context: Context, params: WorkerParameters) : Worker(c
         fun periodicName(widgetId: Int) = "love-board-widget-$widgetId-periodic"
 
         fun enqueue(context: Context, widgetId: Int) {
-            val request = OneTimeWorkRequestBuilder<WidgetRefreshWorker>()
+            enqueue(context, widgetId, expedited = false)
+        }
+
+        fun enqueueExpedited(context: Context, widgetId: Int) {
+            enqueue(context, widgetId, expedited = true)
+        }
+
+        private fun enqueue(context: Context, widgetId: Int, expedited: Boolean) {
+            val builder = OneTimeWorkRequestBuilder<WidgetRefreshWorker>()
                 .setInputData(data(widgetId))
                 .setConstraints(networkConstraints())
-                .build()
+            if (expedited) {
+                builder.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            }
             WorkManager.getInstance(context).enqueueUniqueWork(
                 immediateName(widgetId),
                 ExistingWorkPolicy.REPLACE,
-                request,
+                builder.build(),
             )
         }
 

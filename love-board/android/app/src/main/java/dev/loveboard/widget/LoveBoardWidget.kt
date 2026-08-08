@@ -6,7 +6,6 @@ import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
-import android.net.Uri
 import android.view.View
 import android.widget.RemoteViews
 import androidx.work.WorkManager
@@ -46,7 +45,7 @@ class LoveBoardWidget : AppWidgetProvider() {
             }
 
             if (config != null) {
-                val open = Intent(Intent.ACTION_VIEW, Uri.parse(config.appUrl))
+                val open = WidgetOpenActivity.intent(context, widgetId)
                 val pending = PendingIntent.getActivity(
                     context,
                     widgetId,

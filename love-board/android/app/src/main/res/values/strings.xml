@@ -10,4 +10,5 @@
     <string name="api_url_hint">Worker API URL</string>
     <string name="invalid_configuration">Check both links. Remote links must use HTTPS and the invite must include its key.</string>
     <string name="add_widget">Add Love Board widget</string>
+    <string name="notification_channel_name">New doodles</string>
 </resources>

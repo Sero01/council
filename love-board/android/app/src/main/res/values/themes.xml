@@ -8,4 +8,11 @@
     <style name="Theme.LoveBoard.Config" parent="Theme.LoveBoard">
         <item name="android:windowBackground">#FFF8F5</item>
     </style>
+    <style name="Theme.LoveBoard.Transparent" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:colorAccent">#8F3158</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
 </resources>
