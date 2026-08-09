@@ -18,12 +18,12 @@ data class BoardConfig(
         get() = "${appUrl.removeSuffix("/")}/#/join/$boardId?key=${java.net.URLEncoder.encode(secret, StandardCharsets.UTF_8)}"
 
     companion object {
+        const val PRODUCTION_API_BASE = "https://love-board.126ahmedparvez.workers.dev"
         private val boardIdPattern = Regex("^[A-Za-z0-9_-]{1,64}$")
 
-        fun fromInvite(inviteUrl: String, apiUrl: String, author: String): BoardConfig? {
+        fun fromInvite(inviteUrl: String, author: String): BoardConfig? {
             val invite = runCatching { URI(inviteUrl.trim()) }.getOrNull() ?: return null
-            val api = runCatching { URI(apiUrl.trim()) }.getOrNull() ?: return null
-            if (!isAllowed(invite) || !isAllowed(api)) return null
+            if (!isAllowed(invite)) return null
 
             val normalizedAuthor = author.trim()
             if (normalizedAuthor.isEmpty() || normalizedAuthor.length > 40) return null
@@ -39,7 +39,7 @@ data class BoardConfig(
             if (secret.isEmpty() || secret.length > 256) return null
 
             return BoardConfig(
-                apiBase = apiUrl.trim().removeSuffix("/"),
+                apiBase = PRODUCTION_API_BASE,
                 boardId = boardId,
                 secret = secret,
                 appUrl = cleanAppUrl(inviteUrl) ?: return null,

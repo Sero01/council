@@ -46,16 +46,6 @@
             android:inputType="textUri"
             android:minHeight="56dp" />
 
-        <EditText
-            android:id="@+id/api_url"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:hint="@string/api_url_hint"
-            android:importantForAutofill="no"
-            android:inputType="textUri"
-            android:minHeight="56dp" />
-
         <TextView
             android:id="@+id/config_error"
             android:layout_width="wrap_content"

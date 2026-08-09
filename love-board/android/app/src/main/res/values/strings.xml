@@ -4,11 +4,10 @@
     <string name="widget_image_description">Latest shared Love Board drawing</string>
     <string name="widget_waiting">Your next little surprise will appear here ♥</string>
     <string name="config_title">Put your board here</string>
-    <string name="config_help">Paste the private invite link from Love Board and the Worker API address used by the web app.</string>
+    <string name="config_help">Paste the private invite link from Love Board and enter the exact name you use on the board.</string>
     <string name="author_name_hint">Your board name (enter once)</string>
     <string name="invite_url_hint">Private invite link</string>
-    <string name="api_url_hint">Worker API URL</string>
-    <string name="invalid_configuration">Check both links. Remote links must use HTTPS and the invite must include its key.</string>
+    <string name="invalid_configuration">Check the invite link and board name. The invite must use HTTPS and include its private key.</string>
     <string name="add_widget">Add Love Board widget</string>
     <string name="notification_channel_name">New doodles</string>
 </resources>
