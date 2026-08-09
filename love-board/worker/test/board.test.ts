@@ -168,28 +168,17 @@ describe("peer push", () => {
     expect(fcmBodies[0].message.data).toMatchObject({ type: "refresh" }); // silent, no notify text
   });
 
-  it("rate-limits self-refresh per author, so one person's exit can't suppress another's", async () => {
+  it("sends a self-refresh on every exit cycle for the same author (no server cooldown)", async () => {
     fcmBodies.length = 0;
     await putDevice("board-cool", "i-parvez", "fidP", "Parvez");
-    await putDevice("board-cool", "i-aisha", "fidA", "Aisha");
     interceptFcm(200, {});
-    interceptFcm(200, {}); // two independent sends allowed
+    interceptFcm(200, {}); // two quick exits → two sends
 
-    await refreshOwn("board-cool", "Parvez"); // Aru exits
-    await refreshOwn("board-cool", "Aisha"); // Ashu exits moments later — must still send
+    await refreshOwn("board-cool", "Parvez"); // exit, return, exit again
+    await refreshOwn("board-cool", "Parvez");
 
-    expect(fcmBodies.map((b) => b.message.fid).sort()).toEqual(["fidA", "fidP"]);
-  });
-
-  it("suppresses a repeat self-refresh for the same author within the cooldown", async () => {
-    fcmBodies.length = 0;
-    await putDevice("board-cool2", "i-parvez", "fidP", "Parvez");
-    interceptFcm(200, {}); // only one interceptor: a second send would throw (no match)
-
-    await refreshOwn("board-cool2", "Parvez");
-    await refreshOwn("board-cool2", "Parvez"); // within cooldown → suppressed
-
-    expect(fcmBodies).toHaveLength(1);
+    expect(fcmBodies).toHaveLength(2);
+    expect(fcmBodies.every((b) => b.message.fid === "fidP")).toBe(true);
   });
 
   it("removes a FID that FCM reports as UNREGISTERED", async () => {
