@@ -60,8 +60,10 @@ The native module targets Android 16 / API 36 and requires JDK 17 and Android SD
 Long-press the home screen, choose **Widgets**, find **Love Board**, and place it. Its configuration screen asks for:
 
 1. The private invite link copied from the PWA.
-2. The deployed Worker API URL.
-3. Your board display name (entered only during configuration).
+2. Your board display name (entered only during configuration and matching the PWA name).
+
+The Android app uses the production Worker endpoint directly; it is public
+configuration, while the private board key still comes only from the invite.
 
 The widget downloads the latest authenticated PNG immediately. When the other
 person draws, Firebase Cloud Messaging shows a rotating emoji notification and
@@ -75,7 +77,22 @@ configuration for package `dev.loveboard.widget`. The app registers its Firebase
 Installation ID with the board Worker. Registrations use the saved display name,
 so only differently named peers receive a drawing notification.
 
-The debug APK is produced at `love-board/android/app/build/outputs/apk/debug/app-debug.apk`.
+The site shows an Android-only **Download the phone widget** button. Production
+deployments stage a signed APK at `love-board/web/public/love-board.apk`, which
+Pages serves from `/love-board.apk`. Android requires explicit sideload approval.
+
+Create and back up a dedicated signing keystore outside Git. Store its path and
+credentials in `~/.config/love-board/signing.properties` with keys `storeFile`,
+`storePassword`, `keyAlias`, and `keyPassword`, then run:
+
+```bash
+bash love-board/android/scripts/build-release-apk.sh
+```
+
+The script runs Android tests, builds `app-release.apk`, verifies its signature,
+and stages it for the next PWA build. Losing the signing key prevents future APKs
+from updating existing installations. The first release-signed installation must
+replace older debug-signed builds once; later releases update normally.
 
 ## Privacy notes
 
