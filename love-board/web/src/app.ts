@@ -72,7 +72,7 @@ function mountBoard(root: HTMLElement, env: AppEnvironment, session: Session): (
     <section class="board-screen">
       <header class="board-header">
         <div>
-          <p class="eyebrow">Our little canvas</p>
+          <p class="eyebrow">Aru and Ashu's Canvas</p>
           <h1>Love Board</h1>
           <div class="cat-parade" data-cats aria-label="People here">${catParade(1)}</div>
         </div>
