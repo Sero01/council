@@ -40,7 +40,7 @@ export class Board extends DurableObject<Env> {
   private sessions = new Map<WebSocket, { author: string; authed: boolean }>();
   private secret: string | null = null;
   private boardIdStr = "";
-  private lastRefreshAt = 0;
+  private lastRefreshAt = new Map<string, number>(); // per-author, so one person's refresh can't suppress another's
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -331,12 +331,14 @@ export class Board extends DurableObject<Env> {
   private async refreshOwnDevices(author: string): Promise<void> {
     const sa = parseServiceAccount(this.env.FCM_SERVICE_ACCOUNT);
     if (!sa) return;
+    const owner = normalizeAuthor(author);
+    if (!owner) return;
     const now = Date.now();
-    if (now - this.lastRefreshAt < REFRESH_COOLDOWN_MS) return;
+    if (now - (this.lastRefreshAt.get(owner) ?? 0) < REFRESH_COOLDOWN_MS) return;
 
     const fids = selectOwnFids(this.loadDevices(), author);
     if (!fids.length) return;
-    this.lastRefreshAt = now;
+    this.lastRefreshAt.set(owner, now);
 
     const data = { type: "refresh", boardId: this.boardIdStr };
     const collapseKey = `${this.boardIdStr || "love-board"}:refresh`;

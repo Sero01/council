@@ -96,14 +96,16 @@ export class BoardClient {
     this.ws?.close();
   }
 
-  // Backgrounded/closed → push the final image once (throttled against rapid switches).
-  private lastExitFlush = 0;
+  // Backgrounded/closed → flush the final image once per hidden cycle;
+  // returning to the foreground re-arms the guard.
+  private exitFlushed = false;
   private onHide = (e?: Event) => {
-    // visibilitychange only counts when actually hidden; pagehide always flushes.
-    if (e?.type === "visibilitychange" && document.visibilityState !== "hidden") return;
-    const now = Date.now();
-    if (now - this.lastExitFlush < 5000) return;
-    this.lastExitFlush = now;
+    if (e?.type === "visibilitychange" && document.visibilityState === "visible") {
+      this.exitFlushed = false; // back in foreground → arm for the next exit
+      return;
+    }
+    if (this.exitFlushed) return; // collapse duplicate hidden/pagehide signals
+    this.exitFlushed = true;
     void this.uploadSnapshot("exit");
   };
 
