@@ -72,6 +72,10 @@ once during configuration. A 15-minute WorkManager schedule and tap-to-refresh
 remain as fallbacks. The last successful image stays visible while offline, and
 tapping the widget opens the board without repeating onboarding.
 
+When the PWA is backgrounded or closed, it immediately uploads a final snapshot.
+The Worker then sends the exiting person's own widget a silent `refresh` push;
+this updates the image without posting another notification.
+
 The checked-in `app/google-services.json` is Firebase's non-secret Android client
 configuration for package `dev.loveboard.widget`. The app registers its Firebase
 Installation ID with the board Worker. Registrations use the saved display name,
