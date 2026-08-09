@@ -27,6 +27,12 @@ async function notify(board: string) {
     await i.notifyPeers();
   });
 }
+// Simulate people being on the board (live WebSocket sessions) without a real socket.
+async function setOnline(board: string, ...authors: string[]) {
+  await runInDurableObject(stub(board), async (i: any) => {
+    for (const author of authors) i.sessions.set({}, { author, authed: true });
+  });
+}
 async function devices(board: string): Promise<Array<{ id: string; fid: string }>> {
   return runInDurableObject(stub(board), async (_i: any, state: any) =>
     state.storage.sql
@@ -110,16 +116,17 @@ describe("peer push", () => {
       });
   }
 
-  it("notifies the peer only, exactly once, and consumes the pending flag", async () => {
+  it("notifies only the offline peer, exactly once, and consumes the pending flag", async () => {
     fcmBodies.length = 0;
     await putDevice("board-push", "i-parvez", "fidP", "Parvez");
     await putDevice("board-push", "i-aisha", "fidA", "Aisha");
-    await setPending("board-push", "Parvez"); // Parvez drew
+    await setOnline("board-push", "Parvez"); // Parvez is on the board (drawing)
+    await setPending("board-push", "Parvez");
     interceptFcm(200, {}); // matches exactly one send
 
     await notify("board-push");
 
-    // One push, to Aisha's FID only (Parvez excluded).
+    // One push, to Aisha (offline) only — Parvez is online so is skipped.
     expect(fcmBodies).toHaveLength(1);
     expect(fcmBodies[0].message.fid).toBe("fidA");
     expect(fcmBodies[0].message.data).toMatchObject({ type: "doodle", author: "Parvez" });
@@ -130,10 +137,24 @@ describe("peer push", () => {
     expect(fcmBodies).toHaveLength(1);
   });
 
+  it("notifies nobody when both people are on the board together", async () => {
+    fcmBodies.length = 0;
+    await putDevice("board-both", "i-parvez", "fidP", "Parvez");
+    await putDevice("board-both", "i-aisha", "fidA", "Aisha");
+    await setOnline("board-both", "Parvez", "Aisha");
+    await setPending("board-both", "Parvez");
+
+    // No FCM interceptor: if a push were attempted, disableNetConnect would throw.
+    await notify("board-both");
+    expect(fcmBodies).toHaveLength(0);
+    expect(await meta("board-both", "pending")).toBe("0");
+  });
+
   it("removes a FID that FCM reports as UNREGISTERED", async () => {
     fcmBodies.length = 0;
     await putDevice("board-gone", "i-parvez", "fidP", "Parvez");
     await putDevice("board-gone", "i-aisha", "fidGone", "Aisha");
+    await setOnline("board-gone", "Parvez"); // only Aisha is offline
     await setPending("board-gone", "Parvez");
     interceptFcm(404, { error: { status: "NOT_FOUND", details: [{ errorCode: "UNREGISTERED" }] } });
 

@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { parseServiceAccount, sendPush } from "./fcm";
-import { normalizeAuthor, selectPeerFids, type Device } from "./logic";
+import { normalizeAuthor, selectOfflineFids, type Device } from "./logic";
 import type { Env } from "./index";
 
 // Fixed logical canvas — portrait, phone-first. Change here to reshape the board.
@@ -171,6 +171,14 @@ export class Board extends DurableObject<Env> {
     this.broadcast({ t: "presence", count });
   }
 
+  // Normalized display names of everyone currently connected — used to skip
+  // pushing to people who are already on the board.
+  private onlineAuthors(): Set<string> {
+    const set = new Set<string>();
+    for (const s of this.sessions.values()) if (s.authed) set.add(normalizeAuthor(s.author));
+    return set;
+  }
+
   private broadcast(msg: unknown, except?: WebSocket) {
     const s = JSON.stringify(msg);
     for (const ws of this.sessions.keys()) {
@@ -297,7 +305,7 @@ export class Board extends DurableObject<Env> {
     this.setMeta("pending", "0");
 
     const author = this.getMeta("pending_author") ?? "";
-    const fids = selectPeerFids(this.loadDevices(), author);
+    const fids = selectOfflineFids(this.loadDevices(), this.onlineAuthors());
     if (!fids.length) return;
 
     const data = { type: "doodle", boardId: this.boardIdStr, author };

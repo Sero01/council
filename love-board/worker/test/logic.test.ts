@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isGoneError, normalizeAuthor, selectPeerFids, type Device } from "../src/logic";
+import { isGoneError, normalizeAuthor, selectOfflineFids, type Device } from "../src/logic";
 
 describe("normalizeAuthor", () => {
   it("trims and lowercases", () => {
@@ -9,32 +9,37 @@ describe("normalizeAuthor", () => {
   });
 });
 
-describe("selectPeerFids", () => {
+describe("selectOfflineFids", () => {
   const devices: Device[] = [
     { installationId: "i1", fid: "fid-parvez", author: "Parvez" },
     { installationId: "i2", fid: "fid-her", author: "Aisha" },
   ];
 
-  it("excludes the drawer, case-insensitively", () => {
-    expect(selectPeerFids(devices, "parvez")).toEqual(["fid-her"]);
-    expect(selectPeerFids(devices, "AISHA")).toEqual(["fid-parvez"]);
+  it("skips people who are currently online, case-insensitively", () => {
+    // Parvez is drawing (online) → only Aisha (offline) gets pinged.
+    expect(selectOfflineFids(devices, new Set(["parvez"]))).toEqual(["fid-her"]);
+    expect(selectOfflineFids(devices, new Set(["aisha"]))).toEqual(["fid-parvez"]);
   });
 
-  it("notifies everyone when the drawer has no registered device", () => {
-    expect(selectPeerFids(devices, "someone-else")).toEqual(["fid-parvez", "fid-her"]);
+  it("notifies nobody when everyone is on the board together", () => {
+    expect(selectOfflineFids(devices, new Set(["parvez", "aisha"]))).toEqual([]);
   });
 
-  it("dedupes by fid so one person with two widgets gets one push", () => {
+  it("notifies everyone offline when no one is connected", () => {
+    expect(selectOfflineFids(devices, new Set())).toEqual(["fid-parvez", "fid-her"]);
+  });
+
+  it("dedupes by fid so one person's two widgets get one push", () => {
     const two: Device[] = [
       { installationId: "a", fid: "fid-her", author: "Aisha" },
       { installationId: "b", fid: "fid-her", author: "Aisha" },
     ];
-    expect(selectPeerFids(two, "Parvez")).toEqual(["fid-her"]);
+    expect(selectOfflineFids(two, new Set(["parvez"]))).toEqual(["fid-her"]);
   });
 
   it("skips empty fids", () => {
     const withEmpty: Device[] = [{ installationId: "x", fid: "", author: "Aisha" }];
-    expect(selectPeerFids(withEmpty, "Parvez")).toEqual([]);
+    expect(selectOfflineFids(withEmpty, new Set())).toEqual([]);
   });
 });
 
