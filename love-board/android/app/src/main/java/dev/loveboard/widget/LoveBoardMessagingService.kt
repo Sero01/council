@@ -27,10 +27,12 @@ class LoveBoardMessagingService : FirebaseMessagingService() {
         if (widgetIds.isEmpty()) return
 
         widgetIds.forEach { WidgetRefreshWorker.enqueueExpedited(this, it) }
-        showNotification(push, widgetIds.first())
+        if (PushBehavior.shouldNotify(push)) {
+            showNotification(push as PushMessage.Doodle, widgetIds.first())
+        }
     }
 
-    private fun showNotification(push: PushMessage, widgetId: Int) {
+    private fun showNotification(push: PushMessage.Doodle, widgetId: Int) {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val notificationManager = getSystemService(NotificationManager::class.java)
         notificationManager.createNotificationChannel(
