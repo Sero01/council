@@ -22,6 +22,8 @@ export interface AppEnvironment {
   appUrl: string;
   hash: string;
   storage: Storage;
+  isAndroid: boolean;
+  apkUrl: string;
   replaceUrl(url: string): void;
   copyText(text: string): Promise<void>;
   createBoard(options: BoardFactoryOptions): BoardAdapter;
@@ -44,6 +46,7 @@ export function mountApp(root: HTMLElement, env: AppEnvironment): () => void {
         <label>Your name<input name="author" maxlength="40" autocomplete="nickname" required placeholder="Your name"></label>
         <button class="primary-button" type="submit">${invite ? "Join our board" : "Create our board"}</button>
       </form>
+      ${env.isAndroid ? `<a class="download-widget" href="${env.apkUrl}" download>⬇ Download the phone widget</a>` : ""}
     </section>
   `;
 

@@ -19,6 +19,8 @@ function environment(overrides: Partial<AppEnvironment> = {}): AppEnvironment {
     appUrl: "https://love.example",
     hash: "",
     storage: new MemoryStorage(),
+    isAndroid: false,
+    apkUrl: "/love-board.apk",
     replaceUrl: vi.fn(),
     copyText: vi.fn(async () => undefined),
     createBoard: vi.fn((): BoardAdapter => ({
@@ -36,6 +38,17 @@ describe("mountApp", () => {
   it("offers to create a private board when no session exists", () => {
     mountApp(document.querySelector("#app")!, environment());
     expect(document.body.textContent).toContain("Create our board");
+  });
+
+  it("offers the widget download only on Android", () => {
+    mountApp(document.querySelector("#app")!, environment({ isAndroid: false }));
+    expect(document.querySelector(".download-widget")).toBeNull();
+
+    document.body.innerHTML = '<main id="app"></main>';
+    mountApp(document.querySelector("#app")!, environment({ isAndroid: true, apkUrl: "/love-board.apk" }));
+    const link = document.querySelector<HTMLAnchorElement>(".download-widget");
+    expect(link).not.toBeNull();
+    expect(link!.getAttribute("href")).toBe("/love-board.apk");
   });
 
   it("joins an invite after collecting a display name", () => {

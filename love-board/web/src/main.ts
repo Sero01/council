@@ -14,6 +14,8 @@ mountApp(root, {
   appUrl,
   hash: window.location.hash,
   storage: window.localStorage,
+  isAndroid: /Android/i.test(navigator.userAgent),
+  apkUrl: `${import.meta.env.BASE_URL}love-board.apk`,
   replaceUrl: (url) => window.history.replaceState(null, "", url),
   copyText: (text) => navigator.clipboard.writeText(text),
   createBoard: (options) => new BoardClient(options),
