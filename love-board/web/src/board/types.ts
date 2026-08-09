@@ -35,4 +35,4 @@ export type ServerMsg =
   | { t: "stroke_start"; id: string; tool: Tool; color: string; size: number }
   | { t: "stroke_points"; id: string; points: number[] }
   | { t: "cursor"; x: number; y: number | null }
-  | { t: "presence"; count: number };
+  | { t: "presence"; count: number; names?: string[] };

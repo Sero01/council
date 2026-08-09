@@ -12,7 +12,7 @@ export interface BoardOptions {
   author: string;
   onStatus?: (s: "connecting" | "open" | "closed") => void;
   onPeerCursor?: (x: number, y: number | null) => void;
-  onPresence?: (count: number) => void;
+  onPresence?: (count: number, names: string[]) => void;
 }
 
 const SNAPSHOT_DEBOUNCE_MS = 1500;
@@ -135,7 +135,7 @@ export class BoardClient {
         if (msg.ops.length) this.scheduleSnapshot();
         break;
       case "presence":
-        this.opts.onPresence?.(msg.count);
+        this.opts.onPresence?.(msg.count, msg.names ?? []);
         break;
       case "op":
         this.live.delete(msg.op.id);

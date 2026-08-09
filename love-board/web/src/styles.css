@@ -144,8 +144,18 @@ h1 {
 .connection[data-state="closed"]::before { background: #d25b69; }
 
 /* cats = who's here */
-.cat-parade { display: flex; align-items: flex-end; gap: .25rem; margin-top: .6rem; min-height: 1.75rem; }
+.cat-parade { display: flex; align-items: flex-start; gap: .55rem; margin-top: .6rem; min-height: 2.4rem; }
+.cat-cell { display: inline-flex; flex-direction: column; align-items: center; gap: .2rem; }
 .cat-parade .cat { width: 1.75rem; height: 1.75rem; }
+.cat-name {
+  font-family: "Press Start 2P", ui-monospace, monospace;
+  font-size: .4rem;
+  color: var(--muted);
+  max-width: 4.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 .canvas-stage { flex: 1; min-height: 0; display: grid; place-items: center; }
 .canvas-wrap {

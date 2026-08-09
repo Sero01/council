@@ -14,7 +14,7 @@ export interface BoardFactoryOptions {
   author: string;
   onStatus(status: "connecting" | "open" | "closed"): void;
   onPeerCursor(x: number, y: number | null): void;
-  onPresence(count: number): void;
+  onPresence(count: number, names: string[]): void;
 }
 
 export interface AppEnvironment {
@@ -74,7 +74,7 @@ function mountBoard(root: HTMLElement, env: AppEnvironment, session: Session): (
         <div>
           <p class="eyebrow">Aru and Ashu's Canvas</p>
           <h1>Love Board</h1>
-          <div class="cat-parade" data-cats aria-label="People here">${catParade(1)}</div>
+          <div class="cat-parade" data-cats aria-label="People here">${catParade([session.author])}</div>
         </div>
         <div class="header-actions">
           <span class="connection" data-status>Connecting…</span>
@@ -113,8 +113,9 @@ function mountBoard(root: HTMLElement, env: AppEnvironment, session: Session): (
       peerCursor.style.left = `${(x / 1080) * 100}%`;
       peerCursor.style.top = `${(y / 1350) * 100}%`;
     },
-    onPresence: (count) => {
-      cats.innerHTML = catParade(count);
+    onPresence: (count, names) => {
+      // Prefer names; fall back to nameless cats if an older Worker sent only a count.
+      cats.innerHTML = catParade(names.length ? names : new Array(count).fill(""));
       cats.dataset.count = String(count);
     },
   });

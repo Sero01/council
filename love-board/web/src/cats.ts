@@ -28,10 +28,40 @@ export function catSprite(furColor: string): string {
   return `<svg class="cat" viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true">${rects}</svg>`;
 }
 
-// Up to 8 cats; always at least one (you).
-export function catParade(count: number): string {
-  const n = Math.max(1, Math.min(count, 8));
-  let out = "";
-  for (let i = 0; i < n; i++) out += catSprite(CAT_COLORS[i % CAT_COLORS.length]);
+// One cat per person on the board, with their name below. Up to 8.
+// Empty-string names render a nameless cat (used as a count-only fallback).
+export function catParade(names: string[]): string {
+  return dedupe(names)
+    .slice(0, 8)
+    .map(
+      (name, i) =>
+        `<span class="cat-cell">${catSprite(CAT_COLORS[i % CAT_COLORS.length])}` +
+        `<span class="cat-name">${escapeHtml(name)}</span></span>`,
+    )
+    .join("");
+}
+
+// Collapse the same person's multiple tabs into one cat; keep unnamed entries.
+function dedupe(names: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const name of names) {
+    const key = name.trim().toLowerCase();
+    if (key === "") {
+      out.push(name);
+      continue;
+    }
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(name);
+  }
   return out;
+}
+
+function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }

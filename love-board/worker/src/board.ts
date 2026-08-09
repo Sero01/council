@@ -164,11 +164,11 @@ export class Board extends DurableObject<Env> {
     }
   }
 
-  // Tell everyone how many people are currently on the board (for the cat parade).
+  // Tell everyone who is currently on the board (for the cat parade + names).
   private broadcastPresence() {
-    let count = 0;
-    for (const s of this.sessions.values()) if (s.authed) count++;
-    this.broadcast({ t: "presence", count });
+    const names: string[] = [];
+    for (const s of this.sessions.values()) if (s.authed) names.push(s.author);
+    this.broadcast({ t: "presence", count: names.length, names });
   }
 
   // Normalized display names of everyone currently connected — used to skip
