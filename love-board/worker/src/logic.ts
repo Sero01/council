@@ -13,19 +13,27 @@ export function normalizeAuthor(author: string | null | undefined): string {
 }
 
 /**
- * FIDs to notify after a change: only people who are NOT currently on the
- * board (no live WebSocket session). This naturally excludes the drawer (they
- * are online while drawing) and anyone watching live — you only get pinged
- * when you're away. Deduped by fid so one person's two widgets get one push.
+ * FIDs to notify after a change by `drawerAuthor`: only people who are NOT the
+ * drawer and NOT currently on the board (no live WebSocket session). Excluding
+ * the drawer by name too means "only the other person" holds even if the drawer
+ * just disconnected (race) or drew from another device with a differently named
+ * registration. Deduped by fid so one person's two widgets get one push.
  *
  * `onlineAuthors` holds normalized display names of connected sessions.
  */
-export function selectOfflineFids(devices: Device[], onlineAuthors: Set<string>): string[] {
+export function selectOfflineFids(
+  devices: Device[],
+  onlineAuthors: Set<string>,
+  drawerAuthor: string,
+): string[] {
+  const drawer = normalizeAuthor(drawerAuthor);
   const seen = new Set<string>();
   const out: string[] = [];
   for (const d of devices) {
     if (!d.fid) continue;
-    if (onlineAuthors.has(normalizeAuthor(d.author))) continue; // online → skip
+    const author = normalizeAuthor(d.author);
+    if (author === drawer) continue; // never the drawer
+    if (onlineAuthors.has(author)) continue; // already on the board → skip
     if (seen.has(d.fid)) continue;
     seen.add(d.fid);
     out.push(d.fid);

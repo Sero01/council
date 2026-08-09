@@ -305,7 +305,7 @@ export class Board extends DurableObject<Env> {
     this.setMeta("pending", "0");
 
     const author = this.getMeta("pending_author") ?? "";
-    const fids = selectOfflineFids(this.loadDevices(), this.onlineAuthors());
+    const fids = selectOfflineFids(this.loadDevices(), this.onlineAuthors(), author);
     if (!fids.length) return;
 
     const data = { type: "doodle", boardId: this.boardIdStr, author };
