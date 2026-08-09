@@ -42,6 +42,25 @@ export function selectOfflineFids(
 }
 
 /**
+ * FIDs belonging to one specific person (their own devices), deduped. Used for
+ * the silent "refresh" push that updates the leaver's own widget on exit.
+ */
+export function selectOwnFids(devices: Device[], author: string): string[] {
+  const owner = normalizeAuthor(author);
+  if (!owner) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const d of devices) {
+    if (!d.fid) continue;
+    if (normalizeAuthor(d.author) !== owner) continue;
+    if (seen.has(d.fid)) continue;
+    seen.add(d.fid);
+    out.push(d.fid);
+  }
+  return out;
+}
+
+/**
  * Whether an FCM send error means the FID is permanently invalid and should be
  * removed. Only confirmed cases — transient/quota/auth errors keep the FID.
  */

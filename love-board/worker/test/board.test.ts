@@ -33,6 +33,11 @@ async function setOnline(board: string, ...authors: string[]) {
     for (const author of authors) i.sessions.set({}, { author, authed: true });
   });
 }
+async function refreshOwn(board: string, author: string) {
+  await runInDurableObject(stub(board), async (i: any) => {
+    await i.refreshOwnDevices(author);
+  });
+}
 async function devices(board: string): Promise<Array<{ id: string; fid: string }>> {
   return runInDurableObject(stub(board), async (_i: any, state: any) =>
     state.storage.sql
@@ -148,6 +153,19 @@ describe("peer push", () => {
     await notify("board-both");
     expect(fcmBodies).toHaveLength(0);
     expect(await meta("board-both", "pending")).toBe("0");
+  });
+
+  it("silently refreshes only the leaver's own widget on exit", async () => {
+    fcmBodies.length = 0;
+    await putDevice("board-exit", "i-parvez", "fidP", "Parvez");
+    await putDevice("board-exit", "i-aisha", "fidA", "Aisha");
+    interceptFcm(200, {});
+
+    await refreshOwn("board-exit", "Aisha"); // Aisha is leaving
+
+    expect(fcmBodies).toHaveLength(1);
+    expect(fcmBodies[0].message.fid).toBe("fidA"); // her device only, not Parvez's
+    expect(fcmBodies[0].message.data).toMatchObject({ type: "refresh" }); // silent, no notify text
   });
 
   it("removes a FID that FCM reports as UNREGISTERED", async () => {

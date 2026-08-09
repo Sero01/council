@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { isGoneError, normalizeAuthor, selectOfflineFids, type Device } from "../src/logic";
+import {
+  isGoneError,
+  normalizeAuthor,
+  selectOfflineFids,
+  selectOwnFids,
+  type Device,
+} from "../src/logic";
 
 describe("normalizeAuthor", () => {
   it("trims and lowercases", () => {
@@ -46,6 +52,32 @@ describe("selectOfflineFids", () => {
   it("skips empty fids", () => {
     const withEmpty: Device[] = [{ installationId: "x", fid: "", author: "Aisha" }];
     expect(selectOfflineFids(withEmpty, new Set(), "Parvez")).toEqual([]);
+  });
+});
+
+describe("selectOwnFids", () => {
+  const devices: Device[] = [
+    { installationId: "i1", fid: "fid-parvez", author: "Parvez" },
+    { installationId: "i2", fid: "fid-her", author: "Aisha" },
+    { installationId: "i3", fid: "fid-parvez-2", author: "parvez" },
+  ];
+
+  it("returns only the given person's devices, case-insensitively", () => {
+    expect(selectOwnFids(devices, "PARVEZ")).toEqual(["fid-parvez", "fid-parvez-2"]);
+    expect(selectOwnFids(devices, "Aisha")).toEqual(["fid-her"]);
+  });
+
+  it("returns nothing for an empty author", () => {
+    expect(selectOwnFids(devices, "")).toEqual([]);
+    expect(selectOwnFids(devices, "   ")).toEqual([]);
+  });
+
+  it("dedupes by fid", () => {
+    const dupes: Device[] = [
+      { installationId: "a", fid: "fid-parvez", author: "Parvez" },
+      { installationId: "b", fid: "fid-parvez", author: "Parvez" },
+    ];
+    expect(selectOwnFids(dupes, "Parvez")).toEqual(["fid-parvez"]);
   });
 });
 

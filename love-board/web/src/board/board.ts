@@ -59,6 +59,10 @@ export class BoardClient {
     this.canvas.addEventListener("pointerup", this.onPointerUp);
     this.canvas.addEventListener("pointercancel", this.onPointerUp);
 
+    // Flush the final image when the board is backgrounded/closed.
+    document.addEventListener("visibilitychange", this.onHide);
+    window.addEventListener("pagehide", this.onHide);
+
     this.render();
     this.connect();
   }
@@ -87,8 +91,21 @@ export class BoardClient {
     this.canvas.removeEventListener("pointermove", this.onPointerMove);
     this.canvas.removeEventListener("pointerup", this.onPointerUp);
     this.canvas.removeEventListener("pointercancel", this.onPointerUp);
+    document.removeEventListener("visibilitychange", this.onHide);
+    window.removeEventListener("pagehide", this.onHide);
     this.ws?.close();
   }
+
+  // Backgrounded/closed → push the final image once (throttled against rapid switches).
+  private lastExitFlush = 0;
+  private onHide = (e?: Event) => {
+    // visibilitychange only counts when actually hidden; pagehide always flushes.
+    if (e?.type === "visibilitychange" && document.visibilityState !== "hidden") return;
+    const now = Date.now();
+    if (now - this.lastExitFlush < 5000) return;
+    this.lastExitFlush = now;
+    void this.uploadSnapshot("exit");
+  };
 
   // --- networking -----------------------------------------------------------
 
@@ -308,16 +325,20 @@ export class BoardClient {
     this.snapshotTimer = setTimeout(() => this.uploadSnapshot(), SNAPSHOT_DEBOUNCE_MS);
   }
 
-  private async uploadSnapshot() {
+  private async uploadSnapshot(reason?: "exit") {
     const png = await this.exportPng();
     if (!png) return;
+    // On exit, mark it so the Worker silently refreshes this person's own widget,
+    // and use keepalive so the request survives the page being backgrounded/closed.
+    const query = reason === "exit" ? `?reason=exit&author=${encodeURIComponent(this.opts.author)}` : "";
     try {
       await fetch(
-        `${this.opts.apiBase}/api/boards/${encodeURIComponent(this.opts.boardId)}/snapshot`,
+        `${this.opts.apiBase}/api/boards/${encodeURIComponent(this.opts.boardId)}/snapshot${query}`,
         {
           method: "PUT",
           headers: { "Content-Type": "image/png", Authorization: `Bearer ${this.opts.secret}` },
           body: png,
+          keepalive: reason === "exit",
         },
       );
     } catch {

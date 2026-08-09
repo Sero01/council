@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { parseServiceAccount, sendPush } from "./fcm";
-import { normalizeAuthor, selectOfflineFids, type Device } from "./logic";
+import { normalizeAuthor, selectOfflineFids, selectOwnFids, type Device } from "./logic";
 import type { Env } from "./index";
 
 // Fixed logical canvas — portrait, phone-first. Change here to reshape the board.
@@ -8,6 +8,10 @@ const BOARD_W = 1080;
 const BOARD_H = 1350;
 
 const MAX_SNAPSHOT_BYTES = 2_000_000;
+
+// Silent self-refresh pings are best-effort; rate-limit to avoid churn on
+// rapid app-switching (losing one is harmless — the widget refreshes on open).
+const REFRESH_COOLDOWN_MS = 8_000;
 
 type StrokeOp = {
   id: string;
@@ -36,6 +40,7 @@ export class Board extends DurableObject<Env> {
   private sessions = new Map<WebSocket, { author: string; authed: boolean }>();
   private secret: string | null = null;
   private boardIdStr = "";
+  private lastRefreshAt = 0;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -229,6 +234,11 @@ export class Board extends DurableObject<Env> {
       this.ctx.storage.sql.exec("INSERT OR REPLACE INTO snap(id,png,etag) VALUES(1,?,?)", buf, etag);
       // Snapshot is now fresh — notify the other person's phone(s).
       this.ctx.waitUntil(this.notifyPeers());
+      // On exit, also silently refresh the leaver's own widget with the final image.
+      const params = new URL(req.url).searchParams;
+      if (params.get("reason") === "exit") {
+        this.ctx.waitUntil(this.refreshOwnDevices(params.get("author") ?? ""));
+      }
       return new Response(null, { status: 204, headers: { ETag: etag } });
     }
 
@@ -310,6 +320,26 @@ export class Board extends DurableObject<Env> {
 
     const data = { type: "doodle", boardId: this.boardIdStr, author };
     const collapseKey = this.boardIdStr || "love-board";
+    for (const fid of fids) {
+      const result = await sendPush(sa, fid, data, collapseKey);
+      if (result === "gone") this.ctx.storage.sql.exec("DELETE FROM devices WHERE fid=?", fid);
+    }
+  }
+
+  // Silent widget refresh to the leaver's OWN devices (no notification) so their
+  // home-screen widget shows the final image right after they close the board.
+  private async refreshOwnDevices(author: string): Promise<void> {
+    const sa = parseServiceAccount(this.env.FCM_SERVICE_ACCOUNT);
+    if (!sa) return;
+    const now = Date.now();
+    if (now - this.lastRefreshAt < REFRESH_COOLDOWN_MS) return;
+
+    const fids = selectOwnFids(this.loadDevices(), author);
+    if (!fids.length) return;
+    this.lastRefreshAt = now;
+
+    const data = { type: "refresh", boardId: this.boardIdStr };
+    const collapseKey = `${this.boardIdStr || "love-board"}:refresh`;
     for (const fid of fids) {
       const result = await sendPush(sa, fid, data, collapseKey);
       if (result === "gone") this.ctx.storage.sql.exec("DELETE FROM devices WHERE fid=?", fid);
