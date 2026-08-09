@@ -30,22 +30,22 @@ Widget taps will open the clean URL. The PWA's existing local session then ident
 
 ### Device registration and peer exclusion
 
-Widget configuration asks for the user's board display name once. The Android app obtains its current FCM registration token and sends an authenticated registration request containing the token, a random installation ID, and the normalized display name. Registration is idempotent, and token refresh replaces the previous token for that installation.
+Widget configuration asks for the user's board display name once. The Android app obtains its Firebase Installation ID (FID) and sends an authenticated registration request containing the FID, a random local installation ID, and the normalized display name. Registration is idempotent, and a rotated FID replaces the previous value for that installation.
 
-The Durable Object stores a bounded set of device registrations for the board. Tokens and installation IDs are never returned by its public API. Display names are trimmed, length-limited, and compared case-insensitively so a mutation never notifies devices registered to its author. This is intentionally a two-person identity model rather than a general account system.
+The Durable Object stores a bounded set of device registrations for the board. FIDs and local installation IDs are never returned by its public API. Display names are trimmed, length-limited, and compared case-insensitively so a mutation never notifies devices registered to its author. This is intentionally a two-person identity model rather than a general account system.
 
 The device API contract is:
 
-- `PUT /api/boards/:boardId/devices/:installationId` with Bearer board secret and JSON `{ token, author }` registers or replaces a token.
+- `PUT /api/boards/:boardId/devices/:installationId` with Bearer board secret and JSON `{ fid, author }` registers or replaces a device.
 - `DELETE /api/boards/:boardId/devices/:installationId` with Bearer board secret unregisters that installation.
 
 ### Snapshot-ordered FCM dispatch
 
 The Durable Object records the normalized author when it persists a stroke, undo, or clear. It does not push immediately, because the corresponding PNG may not have arrived yet. The next authenticated snapshot `PUT` consumes that pending author and sends one collapsed FCM data message to all registrations except matching authors. Subsequent duplicate snapshot uploads do not produce duplicate notifications.
 
-The FCM message contains only the board ID and display name; it never contains the board secret, FCM tokens, drawing operations, or image bytes. The collapse key is derived from the board so a burst of changes coalesces. The message is high priority and produces a visible notification, matching Firebase's intended use for high-priority delivery.
+The FCM message contains only the board ID and display name; it never contains the board secret, FIDs, drawing operations, or image bytes. The collapse key is derived from the board so a burst of changes coalesces. The message is high priority and produces a visible notification, matching Firebase's intended use for high-priority delivery.
 
-FCM HTTP v1 authentication uses a dedicated Firebase service account. Its project ID, client email, and private key are stored as encrypted Cloudflare Worker secrets and are not committed. Invalid or unregistered FCM tokens are removed. Transient push failures retain the registration and do not fail the snapshot upload.
+FCM HTTP v1 authentication uses a dedicated Firebase service account. Its project ID, client email, and private key are stored as encrypted Cloudflare Worker secrets and are not committed. Invalid or unregistered FIDs are removed. Transient push failures retain the registration and do not fail the snapshot upload.
 
 ### Android push handling and notifications
 
@@ -87,7 +87,7 @@ After verification, the updated APK will be installed with `adb install -r`, pre
 - Tapping still opens the board even when refresh fails.
 - The board secret remains in app-private preferences and the authenticated request header.
 - The clean tap URL does not contain the secret.
-- FCM tokens are app-instance identifiers and are stored only in the board's Durable Object.
+- FIDs are app-instance identifiers and are stored only in the board's Durable Object.
 - Notification content is generic and does not include drawing content or the private invite link.
 - No foreground service or aggressive polling is introduced.
 
@@ -96,8 +96,8 @@ After verification, the updated APK will be installed with `adb install -r`, pre
 - Unit test that invite parsing produces a fragment-free launch URL, including a URL with a deployment subpath.
 - Unit test that legacy configurations sanitize their launch URL.
 - Existing snapshot client tests remain green.
-- Worker tests cover authenticated device registration, idempotent token replacement, peer exclusion, snapshot-before-push ordering, duplicate suppression, and invalid-token removal.
-- Android tests cover registration payloads, token replacement, notification deck exhaustion/non-repetition, and push routing.
+- Worker tests cover authenticated device registration, idempotent FID replacement, peer exclusion, snapshot-before-push ordering, duplicate suppression, and invalid-FID removal.
+- Android tests cover registration payloads, FID replacement, notification deck exhaustion/non-repetition, and push routing.
 - Android unit tests and `assembleDebug` pass with JDK 17.
 - Install the APK on the connected phone and confirm notification permission, FCM registration, cached snapshot, clean widget opening, and widget registration.
 - Deploy the Worker and PWA, verify their public HTTPS endpoints, send a test mutation, and confirm the other registered device receives one notification and refreshes.

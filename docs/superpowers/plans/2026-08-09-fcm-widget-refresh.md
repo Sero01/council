@@ -30,7 +30,7 @@
 
 **Interfaces:**
 - Consumes: Bearer board secret; FCM service account from Worker secret `FCM_SERVICE_ACCOUNT`.
-- Produces: `PUT /api/boards/:boardId/devices/:installationId` JSON `{ token: string, author: string }`; `DELETE` at the same route; FCM data `{ type: "doodle", boardId: string, author: string }`.
+- Produces: `PUT /api/boards/:boardId/devices/:installationId` JSON `{ fid: string, author: string }`; `DELETE` at the same route; FCM data `{ type: "doodle", boardId: string, author: string }`.
 
 - [ ] **Step 1: Write failing Worker tests**
 
@@ -38,13 +38,13 @@ Cover unauthorized registration, idempotent replacement by installation ID, case
 
 ```ts
 it("notifies only the other normalized author after the fresh snapshot", async () => {
-  await register("phone-a", "token-a", "Parvez");
-  await register("phone-b", "token-b", "Her");
+  await register("phone-a", "fid-a", "Parvez");
+  await register("phone-b", "fid-b", "Her");
   await commitStroke("Parvez");
   expect(sendPush).not.toHaveBeenCalled();
   await putSnapshot(PNG);
   expect(sendPush).toHaveBeenCalledOnce();
-  expect(sendPush).toHaveBeenCalledWith("token-b", {
+  expect(sendPush).toHaveBeenCalledWith("fid-b", {
     type: "doodle", boardId: BOARD_ID, author: "Parvez",
   }, BOARD_ID);
 });
@@ -58,7 +58,7 @@ Expected: FAIL because device routes, persistent registrations, and FCM dispatch
 
 - [ ] **Step 3: Implement the authenticated device registry**
 
-Create a bounded SQLite `devices(installation_id PRIMARY KEY, token UNIQUE, author, author_key, updated_at)` table. Validate installation IDs with `^[A-Za-z0-9_-]{16,128}$`, tokens at 1–4096 characters, authors at 1–40 characters, and store `author_key = author.trim().toLocaleLowerCase()`.
+Create a bounded SQLite `devices(installation_id PRIMARY KEY, fid UNIQUE, author, author_key, updated_at)` table. Validate installation IDs with `^[A-Za-z0-9_-]{16,128}$`, FIDs at 1–4096 characters, authors at 1–40 characters, and store `author_key = author.trim().toLocaleLowerCase()`.
 
 - [ ] **Step 4: Implement snapshot-ordered dispatch**
 
@@ -72,7 +72,7 @@ Parse the service account once, sign an RS256 OAuth assertion with WebCrypto, ca
 https://fcm.googleapis.com/v1/projects/{projectId}/messages:send
 ```
 
-Send a data-only high-priority Android message with `collapse_key = boardId`. Delete only definitively invalid tokens; retain registrations on timeouts and 429/5xx.
+Send a data-only high-priority Android message addressed with `message.fid` and `collapse_key = boardId`. Delete only definitively invalid FIDs; retain registrations on timeouts and 429/5xx.
 
 - [ ] **Step 6: Run Worker verification and commit**
 
@@ -157,7 +157,7 @@ Commit: `fix(android): persist widget identity and clean launch URL`
 - Create: `love-board/android/app/src/test/java/dev/loveboard/widget/DeviceRegistrationClientTest.kt`
 
 **Interfaces:**
-- Consumes: `BoardConfig`, installation ID, `FirebaseMessaging.getInstance().token`.
+- Consumes: `BoardConfig`, local installation ID, and `FirebaseInstallations.getInstance().id`.
 - Produces: authenticated idempotent device registration matching Task 1's route.
 
 - [ ] **Step 1: Provision Firebase configuration without committing secrets**
@@ -167,14 +167,14 @@ Create/reuse a Firebase project, enable Cloud Messaging API, register Android pa
 - [ ] **Step 2: Write failing registration client tests**
 
 ```kotlin
-@Test fun `puts token and author at installation route`() {
+@Test fun `puts FID and author at installation route`() {
     server.enqueue(MockResponse().setResponseCode(204))
-    client.register(config(), "install_abc123456789", "fcm-token")
+    client.register(config(), "install_abc123456789", "firebase-installation-id")
     val request = server.takeRequest()
     assertEquals("PUT", request.method)
     assertEquals("/api/boards/us-two/devices/install_abc123456789", request.path)
     assertEquals("Bearer rose", request.getHeader("Authorization"))
-    assertEquals(mapOf("token" to "fcm-token", "author" to "Parvez"), json(request.body))
+    assertEquals(mapOf("fid" to "firebase-installation-id", "author" to "Parvez"), json(request.body))
 }
 ```
 
@@ -186,11 +186,11 @@ Expected: FAIL because the client does not exist.
 
 - [ ] **Step 4: Add Firebase dependencies and registration client**
 
-Use the Firebase Android BoM, `firebase-messaging`, and Google Services plugin. `DeviceRegistrationClient.register` performs a bounded OkHttp `PUT` and treats only 2xx as success. `DeviceRegistrar.register` obtains the token asynchronously and calls the HTTP client off the main thread.
+Use the Firebase Android BoM, `firebase-installations`, `firebase-messaging`, and Google Services plugin. `DeviceRegistrationClient.register` performs a bounded OkHttp `PUT` and treats only 2xx as success. `DeviceRegistrar.register` obtains the FID asynchronously and calls the HTTP client off the main thread.
 
-- [ ] **Step 5: Register on configuration and token rotation**
+- [ ] **Step 5: Register on configuration and FID rotation**
 
-After widget configuration saves, register the token. Implement a `FirebaseMessagingService.onNewToken` path that reloads configured widgets and replaces the token for the same installation ID.
+After widget configuration saves, enable messaging auto-init, obtain the FID, and register it. Handle `FirebaseMessagingService.onRegistered(fid)` to reload configured widgets and replace the FID for the same local installation ID.
 
 - [ ] **Step 6: Run tests/build and commit**
 
@@ -253,7 +253,7 @@ Point the widget PendingIntent at transparent `WidgetOpenActivity` with its widg
 
 - [ ] **Step 6: Request notification permission once**
 
-Declare `POST_NOTIFICATIONS`; on Android 13+ request it during widget configuration after the user presses save. Denial must not block widget creation, token registration, snapshot refresh, or board opening.
+Declare `POST_NOTIFICATIONS`; on Android 13+ request it during widget configuration after the user presses save. Denial must not block widget creation, FID registration, snapshot refresh, or board opening.
 
 - [ ] **Step 7: Run full Android verification and commit**
 

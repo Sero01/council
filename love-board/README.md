@@ -24,10 +24,14 @@ For production:
 
 ```bash
 npx wrangler login
+npx wrangler secret put FCM_SERVICE_ACCOUNT
 npm run deploy
 ```
 
 Keep the resulting HTTPS Worker URL, such as `https://love-board.<account>.workers.dev`.
+`FCM_SERVICE_ACCOUNT` must contain the JSON key for a dedicated service account in
+the same Firebase project as the Android app, with permission to send FCM messages.
+Never commit that JSON key.
 
 ## 2. Run and deploy the PWA
 
@@ -57,8 +61,19 @@ Long-press the home screen, choose **Widgets**, find **Love Board**, and place i
 
 1. The private invite link copied from the PWA.
 2. The deployed Worker API URL.
+3. Your board display name (entered only during configuration).
 
-The widget downloads the latest authenticated PNG immediately and then schedules best-effort refreshes every 15 minutes. It retains the last successful image while offline. Tapping it opens the live board. Android controls the exact background schedule, so the widget is intentionally a recent snapshot rather than a live canvas.
+The widget downloads the latest authenticated PNG immediately. When the other
+person draws, Firebase Cloud Messaging shows a rotating emoji notification and
+starts an expedited widget refresh. Android 13+ asks for notification permission
+once during configuration. A 15-minute WorkManager schedule and tap-to-refresh
+remain as fallbacks. The last successful image stays visible while offline, and
+tapping the widget opens the board without repeating onboarding.
+
+The checked-in `app/google-services.json` is Firebase's non-secret Android client
+configuration for package `dev.loveboard.widget`. The app registers its Firebase
+Installation ID with the board Worker. Registrations use the saved display name,
+so only differently named peers receive a drawing notification.
 
 The debug APK is produced at `love-board/android/app/build/outputs/apk/debug/app-debug.apk`.
 
@@ -66,7 +81,8 @@ The debug APK is produced at `love-board/android/app/build/outputs/apk/debug/app
 
 - Anyone with the invite link can access this board; send it only to your partner.
 - The first secret used for a new board claims it. Board IDs and secrets are generated with browser cryptography.
-- The PWA stores its board secret in local storage. The widget stores its configuration in app-private Android preferences.
+- The PWA stores its board secret in local storage. The widget stores its configuration and Firebase Installation ID in app-private Android preferences.
+- The Worker stores device registrations inside the board's Durable Object and never returns them through its public API.
 - Clearing browser/app data removes local access but does not erase Durable Object state.
 - **Clear** deletes all persisted drawing operations for both people. There is no recovery history in this version.
 
@@ -86,7 +102,9 @@ Worker:
 ```bash
 cd love-board/worker
 npm install
+npm test
 npm run typecheck
+npx wrangler deploy --dry-run
 ```
 
 Android (with JDK 17 and SDK 36 installed):
