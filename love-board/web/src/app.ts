@@ -40,8 +40,8 @@ export function mountApp(root: HTMLElement, env: AppEnvironment): () => void {
     <section class="welcome-card">
       <div class="heart-mark" aria-hidden="true">♥</div>
       <p class="eyebrow">A tiny place for two</p>
-      <h1>${invite ? "You’ve been invited" : "Draw closer, together"}</h1>
-      <p>${invite ? "Choose the name your person will see while you draw." : "Make one private page where you can draw live or leave each other surprises."}</p>
+      <h1>Aisha, let’s draw together</h1>
+      ${invite ? `<p>Choose the name your person will see while you draw.</p>` : ""}
       <form class="join-form">
         <label>Your name<input name="author" maxlength="40" autocomplete="nickname" required placeholder="Your name"></label>
         <button class="primary-button" type="submit">${invite ? "Join our board" : "Create our board"}</button>
