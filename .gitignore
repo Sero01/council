@@ -5,3 +5,7 @@ __pycache__/
 *.jks
 *.keystore
 love-board/web/public/love-board.apk
+
+# Local tool/IDE state
+.playwright-mcp/
+.idea/
